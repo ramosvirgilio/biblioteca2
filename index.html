@@ -160,10 +160,10 @@ textarea { resize: vertical; min-height: 70px; }
 .detail-overlay { display:none; position:fixed; inset:0; background:rgba(10,40,20,0.5); z-index:200; align-items:flex-start; justify-content:center; padding:2rem 1rem; overflow-y:auto; }
 .detail-overlay.open { display:flex; }
 .detail-modal { background:#fff; border-radius:16px; width:100%; max-width:560px; overflow:hidden; border:1px solid #b7dfc4; }
-.detail-modal-cover { width:100%; height:220px; background:#d8f3dc; display:flex; align-items:center; justify-content:center; position:relative; overflow:hidden; }
-.detail-modal-cover img { width:100%; height:100%; object-fit:cover; }
-.detail-modal-cover i { font-size:64px; color:#74c69d; }
-.detail-modal-cover-overlay { position:absolute; inset:0; background:linear-gradient(to bottom, transparent 40%, rgba(10,40,20,0.55)); }
+.detail-modal-cover { width:100%; background:#d8f3dc; display:flex; align-items:center; justify-content:center; position:relative; }
+.detail-modal-cover img { width:100%; height:auto; display:block; object-fit:contain; }
+.detail-modal-cover i { font-size:64px; color:#74c69d; padding:3rem 0; }
+.detail-modal-cover-overlay { display:none; }
 .detail-modal-body { padding:1.5rem; }
 .detail-close { position:absolute; top:12px; right:12px; background:rgba(10,40,20,0.4); color:#fff; border:none; border-radius:50%; width:32px; height:32px; font-size:18px; cursor:pointer; display:flex; align-items:center; justify-content:center; line-height:1; }
 .detail-close:hover { background:rgba(10,40,20,0.7); }
@@ -181,6 +181,10 @@ textarea { resize: vertical; min-height: 70px; }
 .version-row .ver-fields { display:flex; flex-wrap:wrap; gap:6px 18px; color:#2d6a4f; }
 .book-cover-thumb.clickable { cursor:pointer; transition:opacity 0.15s; }
 .book-cover-thumb.clickable:hover { opacity:0.8; }
+/* ── Fullscreen photo ── */
+.photo-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.92); z-index:300; align-items:center; justify-content:center; cursor:zoom-out; }
+.photo-overlay.open { display:flex; }
+.photo-overlay img { max-width:95vw; max-height:95vh; object-fit:contain; border-radius:6px; box-shadow:0 8px 40px rgba(0,0,0,0.6); }
 /* ── Scan button ── */
 .btn-scan { background: #2d6a4f; color: #fff; border: none; padding: 8px 12px; border-radius: 8px; font-size: 16px; cursor: pointer; display: inline-flex; align-items: center; flex-shrink: 0; }
 .btn-scan:hover { background: #1a3d2b; }
@@ -510,6 +514,11 @@ textarea { resize: vertical; min-height: 70px; }
   </div>
 </div>
 
+<!-- ════════════════ FULLSCREEN PHOTO ════════════════ -->
+<div class="photo-overlay" id="photo-overlay" onclick="closePhotoOverlay()">
+  <img id="photo-overlay-img" src="" alt="Capa completa">
+</div>
+
 <!-- ════════════════ IMPORT RESULT MODAL ════════════════ -->
 <div class="modal-bg" id="import-modal">
   <div class="modal" style="max-width:480px;">
@@ -784,10 +793,7 @@ function addBook() {
   ['f-autor','f-genero','f-localizacao','f-editora','f-status'].forEach(id => { document.getElementById(id).value = ''; });
   removeCover(null, 'add');
   generateAddUUID();
-  const msg = document.getElementById('add-msg');
-  msg.textContent = '✓ "' + titulo + '" adicionado! UUID: ' + uuid.substring(0,8) + '...';
-  msg.style.display = 'block';
-  setTimeout(() => { msg.style.display = 'none'; }, 4000);
+  showTab('biblioteca');
 }
 
 // ── Edit list ──────────────────────────────────────────────────────────
@@ -864,7 +870,6 @@ function saveEdit() {
   if (!b) return;
   const titulo = document.getElementById('ef-titulo').value.trim();
   if (!titulo) { alert('O título é obrigatório.'); return; }
-  // create new history record; old one becomes ativo:0
   newRecord(b, {
     titulo,
     autor:       document.getElementById('ef-autor').value,
@@ -878,12 +883,8 @@ function saveEdit() {
     capa:        pendingCoverEdit !== undefined ? pendingCoverEdit : b.capa,
   });
   saveBooks();
-  document.getElementById('edit-form-title').textContent = titulo;
-  const versions = books.filter(x => x.uuid === editingBookId).length;
-  const msg = document.getElementById('edit-msg');
-  msg.textContent = `✓ Alterações guardadas. Versão ${versions} criada.`;
-  msg.style.display = 'block';
-  setTimeout(() => { msg.style.display = 'none'; }, 3500);
+  closeEditForm();
+  showTab('biblioteca');
 }
 
 function deleteFromEdit() {
@@ -1039,9 +1040,12 @@ function saveLeitura() {
   renderStats();
 
   const msg = document.getElementById('leit-save-msg');
-  msg.textContent = '✓ Leitura guardada! Novo registo de histórico criado.';
+  msg.textContent = '✓ Leitura guardada!';
   msg.style.display = 'inline';
-  setTimeout(() => { msg.style.display = 'none'; }, 3500);
+  setTimeout(() => {
+    msg.style.display = 'none';
+    closeLeitDetail();
+  }, 1200);
 }
 
 function renderLeitHistory(b) {
@@ -1217,11 +1221,13 @@ function openBookDetail(uuid) {
 
   // cover
   const cover = document.getElementById('dm-cover');
-  // remove any previous img/icon (keep overlay and close btn)
   cover.querySelectorAll('img, i.ti').forEach(el => el.remove());
   if (b.capa) {
     const img = document.createElement('img');
     img.src = b.capa; img.alt = 'Capa';
+    img.style.cssText = 'cursor:zoom-in;';
+    img.title = 'Ver foto completa';
+    img.onclick = (e) => { e.stopPropagation(); openPhotoOverlay(b.capa); };
     cover.insertBefore(img, cover.firstChild);
   } else {
     const ic = document.createElement('i');
@@ -1261,27 +1267,31 @@ function openBookDetail(uuid) {
     ${last && last.comentario ? `<p style="margin-top:8px; font-size:13px; color:#52796f; font-style:italic;">"${last.comentario}"</p>` : ''}
   ` : '';
 
-  // version history
+  // version history — most recent first
   const allVersions = [...books.filter(x => x.uuid === uuid)]
-    .sort((a,b) => (a.atualizado||a.criado||'').localeCompare(b.atualizado||b.criado||''));
+    .sort((a,b) => (b.atualizado||b.criado||'').localeCompare(a.atualizado||a.criado||''));
+  const totalVersions = allVersions.length;
   document.getElementById('dm-versions').innerHTML = allVersions.length ? allVersions.map((v, i) => {
     const isActive = v.ativo === 1;
     const ts = v.atualizado || v.criado || '';
     const tsLabel = ts ? ts.replace('T',' ').substring(0,16) : '—';
+    const vNum = totalVersions - i; // most recent gets highest number
     return `<div class="version-row ${isActive ? 'active-ver' : ''}">
       <div class="ver-header">
-        <span style="font-weight:500; color:#2d6a4f;">Versão ${i+1}</span>
-        <span class="ver-badge ${isActive ? 'act' : 'hist'}">${isActive ? 'Ativo' : 'Histórico'}</span>
+        <span style="font-weight:500; color:#2d6a4f;">Versão ${vNum} ${isActive ? '' : '<span style="font-size:10px;color:#74c69d;">· ' + tsLabel + '</span>'}</span>
+        <span class="ver-badge ${isActive ? 'act' : 'hist'}">${isActive ? 'Atual' : 'Histórico'}</span>
       </div>
+      ${isActive ? `<div style="font-size:11px; color:#52796f; margin-bottom:6px;"><i class="ti ti-clock" style="font-size:10px;"></i> ${tsLabel}</div>` : ''}
       <div style="font-size:10px; font-family:monospace; color:#b7dfc4; margin-bottom:6px;">${v.registo_id || '—'}</div>
       <div class="ver-fields">
         ${v.titulo      ? `<span><b>Título:</b> ${v.titulo}</span>` : ''}
         ${v.autor       ? `<span><b>Autor:</b> ${v.autor}</span>` : ''}
         ${v.status      ? `<span><b>Estado:</b> ${v.status}</span>` : ''}
         ${v.localizacao ? `<span><b>Local:</b> ${v.localizacao}</span>` : ''}
-        ${v.data_inicio ? `<span><b>Início:</b> ${fmtDate(v.data_inicio)}</span>` : ''}
-        ${v.data_fim    ? `<span><b>Fim:</b> ${fmtDate(v.data_fim)}</span>` : ''}
-        <span style="color:#74c69d;">${tsLabel}</span>
+        ${v.editora     ? `<span><b>Editora:</b> ${v.editora}</span>` : ''}
+        ${v.data_inicio ? `<span><b>Início leitura:</b> ${fmtDate(v.data_inicio)}</span>` : ''}
+        ${v.data_fim    ? `<span><b>Fim leitura:</b> ${fmtDate(v.data_fim)}</span>` : ''}
+        ${v.notas       ? `<span style="grid-column:1/-1;"><b>Notas:</b> ${v.notas}</span>` : ''}
       </div>
     </div>`;
   }).join('') : '<p style="font-size:13px; color:#74c69d;">Sem histórico de versões.</p>';
@@ -1295,6 +1305,15 @@ function closeBookDetail(e) {
   document.getElementById('detail-overlay').classList.remove('open');
   document.body.style.overflow = '';
   detailUUID = null;
+}
+
+function openPhotoOverlay(src) {
+  document.getElementById('photo-overlay-img').src = src;
+  document.getElementById('photo-overlay').classList.add('open');
+}
+
+function closePhotoOverlay() {
+  document.getElementById('photo-overlay').classList.remove('open');
 }
 
 function dmGoEdit() {
