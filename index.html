@@ -1173,21 +1173,43 @@ let leitSelectedUUID = null;
 
 function renderLeituraList() {
   const q = (document.getElementById('leit-search').value || '').toLowerCase();
-  const filtered = activeBooks().filter(b =>
-    !q || b.titulo.toLowerCase().includes(q) || (b.autor||'').toLowerCase().includes(q)
+
+  // Only books with at least a data_inicio or data_fim
+  let filtered = activeBooks().filter(b => b.data_inicio || b.data_fim);
+
+  // Apply search
+  if (q) filtered = filtered.filter(b =>
+    b.titulo.toLowerCase().includes(q) || (b.autor||'').toLowerCase().includes(q)
   );
+
+  // Sort: "a ler" (has inicio, no fim) first, then by data_fim desc, then data_inicio desc
+  const aLerStatus = (s) => /a ler|reading|progresso/i.test(s||'') || (s && /ler/i.test(s) && !/não|nao/i.test(s));
+  filtered.sort((a, b) => {
+    const aReading = !a.data_fim && a.data_inicio;
+    const bReading = !b.data_fim && b.data_inicio;
+    if (aReading && !bReading) return -1;
+    if (!aReading && bReading) return  1;
+    // both reading or both finished — sort by data_fim desc, then data_inicio desc
+    const af = a.data_fim || '';
+    const bf = b.data_fim || '';
+    if (bf !== af) return bf.localeCompare(af);
+    return (b.data_inicio||'').localeCompare(a.data_inicio||'');
+  });
+
   const el = document.getElementById('leit-book-list');
   if (!filtered.length) {
-    el.innerHTML = `<div class="empty-state"><i class="ti ti-books"></i>${activeBooks().length ? 'Nenhum livro encontrado.' : 'Sem livros na biblioteca.'}</div>`;
+    el.innerHTML = `<div class="empty-state"><i class="ti ti-book-open"></i>${activeBooks().length ? 'Nenhum livro com leitura registada.' : 'Sem livros na biblioteca.'}</div>`;
     return;
   }
   el.innerHTML = filtered.map(b => {
     const thumb = b.capa ? `<img src="${b.capa}" alt="Capa">` : `<i class="ti ti-book"></i>`;
+    const isReading = b.data_inicio && !b.data_fim;
     const dateInfo = b.data_inicio
-      ? `<span style="color:#0F6E56;"><i class="ti ti-player-play" style="font-size:11px"></i> ${fmtDate(b.data_inicio)}</span>`
-        + (b.data_fim ? ` <span style="color:#52796f;">→ <i class="ti ti-player-stop" style="font-size:11px"></i> ${fmtDate(b.data_fim)}</span>` : '')
-      : `<span style="color:#74c69d;">Sem leitura registada</span>`;
-    return `<div class="edit-book-row" onclick="openLeitDetail('${b.uuid}')">
+      ? `<span style="color:#2d6a4f;"><i class="ti ti-player-play" style="font-size:11px"></i> ${fmtDate(b.data_inicio)}</span>`
+        + (b.data_fim ? ` <span style="color:#52796f;">→ <i class="ti ti-player-stop" style="font-size:11px"></i> ${fmtDate(b.data_fim)}</span>`
+                      : ` <span style="color:#74c69d; font-style:italic;">em leitura...</span>`)
+      : `<span style="color:#b7dfc4;"><i class="ti ti-player-stop" style="font-size:11px"></i> ${fmtDate(b.data_fim)}</span>`;
+    return `<div class="edit-book-row" onclick="openLeitDetail('${b.uuid}')" style="${isReading ? 'border-left:3px solid #2d6a4f;' : ''}">
       <div class="ecover">${thumb}</div>
       <div class="einfo">
         <div class="etitle">${b.titulo}</div>
