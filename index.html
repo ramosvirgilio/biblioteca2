@@ -181,6 +181,17 @@ textarea { resize: vertical; min-height: 70px; }
 .version-row .ver-fields { display:flex; flex-wrap:wrap; gap:6px 18px; color:#2d6a4f; }
 .book-cover-thumb.clickable { cursor:pointer; transition:opacity 0.15s; }
 .book-cover-thumb.clickable:hover { opacity:0.8; }
+/* ── Confirm dialog ── */
+.confirm-overlay { display:none; position:fixed; inset:0; background:rgba(10,40,20,0.5); z-index:400; align-items:center; justify-content:center; padding:1rem; }
+.confirm-overlay.open { display:flex; }
+.confirm-box { background:#fff; border-radius:14px; padding:1.5rem; width:100%; max-width:340px; border:1px solid #b7dfc4; text-align:center; }
+.confirm-box p { font-size:15px; color:#1a3d2b; margin-bottom:0.5rem; font-weight:500; }
+.confirm-box small { font-size:13px; color:#52796f; display:block; margin-bottom:1.25rem; }
+.confirm-box-btns { display:flex; gap:10px; justify-content:center; }
+/* ── Collapsible version rows ── */
+details summary::-webkit-details-marker { display:none; }
+details summary::after { content:'›'; font-size:18px; color:#74c69d; transition:transform 0.2s; }
+details[open] summary::after { transform:rotate(90deg); }
 /* ── Fullscreen photo ── */
 .photo-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.92); z-index:300; align-items:center; justify-content:center; cursor:zoom-out; }
 .photo-overlay.open { display:flex; }
@@ -192,7 +203,18 @@ textarea { resize: vertical; min-height: 70px; }
 </head>
 <body>
 <div class="app">
-  <h1><i class="ti ti-books"></i> A Minha Biblioteca</h1>
+  <h1><i class="ti ti-books"></i> A Minha Biblioteca <span id="sync-status" style="margin-left:auto;"></span></h1>
+
+<!-- Loading overlay -->
+<div id="loading-overlay" style="display:none; position:fixed; inset:0; background:rgba(10,40,20,0.6); z-index:500; align-items:center; justify-content:center; flex-direction:column; gap:14px;">
+  <div style="background:#fff; border-radius:14px; padding:2rem 2.5rem; text-align:center; border:1px solid #b7dfc4;">
+    <i class="ti ti-loader" style="font-size:32px; color:#2d6a4f; animation:spin 1s linear infinite; display:block; margin-bottom:12px;"></i>
+    <p id="loading-msg" style="color:#1a3d2b; font-size:15px; font-weight:500;">A carregar...</p>
+  </div>
+</div>
+<style>
+@keyframes spin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }
+</style>
 
   <div class="tabs">
     <button class="tab active" onclick="showTab('biblioteca')" id="tab-biblioteca"><i class="ti ti-layout-list"></i> Biblioteca</button>
@@ -514,6 +536,18 @@ textarea { resize: vertical; min-height: 70px; }
   </div>
 </div>
 
+<!-- ════════════════ CONFIRM DIALOG ════════════════ -->
+<div class="confirm-overlay" id="confirm-overlay">
+  <div class="confirm-box">
+    <p id="confirm-msg">Tem a certeza?</p>
+    <small id="confirm-sub"></small>
+    <div class="confirm-box-btns">
+      <button class="btn-sm" onclick="confirmCancel()" style="min-width:80px;">Cancelar</button>
+      <button class="btn-sm btn-danger" id="confirm-ok-btn" style="min-width:80px;">Remover</button>
+    </div>
+  </div>
+</div>
+
 <!-- ════════════════ FULLSCREEN PHOTO ════════════════ -->
 <div class="photo-overlay" id="photo-overlay" onclick="closePhotoOverlay()">
   <img id="photo-overlay-img" src="" alt="Capa completa">
@@ -573,7 +607,7 @@ textarea { resize: vertical; min-height: 70px; }
 
       <div id="dm-reading-block"></div>
 
-      <div class="detail-section-title">Histórico de versões</div>
+      <div class="detail-section-title" id="dm-versions-title" style="display:none;">Histórico de versões</div>
       <div id="dm-versions"></div>
 
       <div style="display:flex; gap:8px; margin-top:1.25rem; flex-wrap:wrap;">
@@ -585,31 +619,190 @@ textarea { resize: vertical; min-height: 70px; }
 </div>
 
 <script>
+// ── Supabase client ────────────────────────────────────────────────────
+const SUPA_URL = 'https://ifcgkoreghpzdavcejgc.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlmY2drb3JlZ2hwemRhdmNlamdjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA3NTY4NTUsImV4cCI6MjA5NjMzMjg1NX0.iiSTHtI0Ux5Dp8_xULEpmzrFC3WjJ3d0JkIe1UigJkM';
+const SUPA_HEADERS = { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=representation' };
+
+async function supaGet(table, params = '') {
+  const r = await fetch(`${SUPA_URL}/rest/v1/${table}?${params}`, { headers: SUPA_HEADERS });
+  return r.json();
+}
+async function supaPost(table, body) {
+  const r = await fetch(`${SUPA_URL}/rest/v1/${table}`, { method: 'POST', headers: SUPA_HEADERS, body: JSON.stringify(body) });
+  return r.json();
+}
+async function supaPatch(table, params, body) {
+  const r = await fetch(`${SUPA_URL}/rest/v1/${table}?${params}`, { method: 'PATCH', headers: { ...SUPA_HEADERS, 'Prefer': 'return=representation' }, body: JSON.stringify(body) });
+  return r.json();
+}
+async function supaDelete(table, params) {
+  await fetch(`${SUPA_URL}/rest/v1/${table}?${params}`, { method: 'DELETE', headers: SUPA_HEADERS });
+}
+async function supaUploadCapa(file, filename) {
+  const r = await fetch(`${SUPA_URL}/storage/v1/object/capas/${filename}`, {
+    method: 'POST',
+    headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY, 'Content-Type': file.type },
+    body: file
+  });
+  if (r.ok) return `${SUPA_URL}/storage/v1/object/public/capas/${filename}`;
+  return null;
+}
+
 // ── UUID generator ─────────────────────────────────────────────────────
 function uuidv4() {
   return ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c =>
     (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
 }
 
-// ── Default refs ───────────────────────────────────────────────────────
+// ── State ──────────────────────────────────────────────────────────────
 const DEFAULT_REFS = {
   autores: [], generos: [], localizacoes: [], editoras: [],
   estados: ['Não lido', 'A ler', 'Lido', 'Abandonado', 'Requisitado']
 };
 
-// ── State ──────────────────────────────────────────────────────────────
-let books = JSON.parse(localStorage.getItem('bib_books') || '[]');
-let refs  = JSON.parse(localStorage.getItem('bib_refs')  || JSON.stringify(DEFAULT_REFS));
-if (!refs.estados) refs.estados = DEFAULT_REFS.estados;
-
-let editingBookId      = null;
-let pendingCoverAdd    = null;
-let pendingCoverEdit   = null;
-
-function saveBooks() { localStorage.setItem('bib_books', JSON.stringify(books)); }
-function saveRefs()  { localStorage.setItem('bib_refs',  JSON.stringify(refs)); }
+let books = [];
+let refs  = JSON.parse(JSON.stringify(DEFAULT_REFS));
+let editingBookId   = null;
+let pendingCoverAdd  = null;  // {file, dataUrl} or null
+let pendingCoverEdit = null;  // {file, dataUrl} or null
 
 function defaultStatus() { return refs.estados[0] || 'Não lido'; }
+
+// ── Loading overlay ────────────────────────────────────────────────────
+function showLoading(msg) {
+  document.getElementById('loading-overlay').style.display = 'flex';
+  document.getElementById('loading-msg').textContent = msg || 'A carregar...';
+}
+function hideLoading() { document.getElementById('loading-overlay').style.display = 'none'; }
+
+// ── Load all data from Supabase ────────────────────────────────────────
+async function loadFromSupabase() {
+  showLoading('A carregar a biblioteca...');
+  try {
+    // load books
+    const bData = await supaGet('livros', 'select=*&order=atualizado.desc&limit=2000');
+    books = Array.isArray(bData) ? bData.map(dbToBook) : [];
+
+    // load refs
+    const rData = await supaGet('referencias', 'select=*&order=tipo.asc,ordem.asc,valor.asc');
+    if (Array.isArray(rData) && rData.length) {
+      refs = { autores: [], generos: [], localizacoes: [], editoras: [], estados: [] };
+      rData.forEach(r => {
+        if (refs[r.tipo] !== undefined) refs[r.tipo].push(r.valor);
+      });
+      if (!refs.estados.length) refs.estados = DEFAULT_REFS.estados;
+    }
+  } catch(e) {
+    console.error('Erro ao carregar Supabase:', e);
+    // fallback to localStorage if offline
+    const lb = localStorage.getItem('bib_books');
+    const lr = localStorage.getItem('bib_refs');
+    if (lb) books = JSON.parse(lb);
+    if (lr) refs  = JSON.parse(lr);
+    showSyncStatus('offline');
+  }
+  hideLoading();
+}
+
+// ── DB ↔ App conversion ────────────────────────────────────────────────
+function dbToBook(r) {
+  return {
+    uuid:        r.uuid,
+    registo_id:  r.registo_id,
+    ativo:       r.ativo,
+    titulo:      r.titulo || '',
+    autor:       r.autor  || '',
+    genero:      r.genero || '',
+    editora:     r.editora || '',
+    isbn:        r.isbn   || '',
+    localizacao: r.localizacao || '',
+    compra:      r.compra || '',
+    status:      r.status || '',
+    notas:       r.notas  || '',
+    capa:        r.capa_url || null,
+    data_inicio: r.data_inicio || '',
+    data_fim:    r.data_fim    || '',
+    leituras:    r.leituras   || [],
+    criado:      r.criado,
+    atualizado:  r.atualizado
+  };
+}
+function bookToDb(b) {
+  return {
+    uuid:        b.uuid,
+    registo_id:  b.registo_id,
+    ativo:       b.ativo,
+    titulo:      b.titulo,
+    autor:       b.autor       || null,
+    genero:      b.genero      || null,
+    editora:     b.editora     || null,
+    isbn:        b.isbn        || null,
+    localizacao: b.localizacao || null,
+    compra:      b.compra      || null,
+    status:      b.status      || null,
+    notas:       b.notas       || null,
+    capa_url:    b.capa        || null,
+    data_inicio: b.data_inicio || null,
+    data_fim:    b.data_fim    || null,
+    leituras:    b.leituras    || [],
+    criado:      b.criado,
+    atualizado:  b.atualizado
+  };
+}
+
+// ── Save helpers ───────────────────────────────────────────────────────
+async function saveBook(book) {
+  // upsert by registo_id
+  await supaPost('livros', bookToDb(book));
+  // cache locally as backup
+  localStorage.setItem('bib_books', JSON.stringify(books));
+}
+async function markOldVersionsInactive(uuid) {
+  // set ativo=0 for all existing active records with this uuid
+  await supaPatch('livros', `uuid=eq.${uuid}&ativo=eq.1`, { ativo: 0 });
+}
+async function saveBooks() {
+  // bulk update — used after in-memory changes; just sync local cache
+  localStorage.setItem('bib_books', JSON.stringify(books));
+}
+async function saveRefs() {
+  localStorage.setItem('bib_refs', JSON.stringify(refs));
+  // sync refs table: delete all and reinsert (simple approach for small dataset)
+  try {
+    await supaDelete('referencias', 'id=gte.0');
+    const rows = [];
+    Object.entries(refs).forEach(([tipo, vals]) => {
+      vals.forEach((valor, ordem) => rows.push({ tipo, valor, ordem }));
+    });
+    if (rows.length) await supaPost('referencias', rows);
+  } catch(e) { console.error('Erro ao guardar referências:', e); }
+}
+
+// ── Cover upload to Supabase Storage ──────────────────────────────────
+async function uploadCapa(pendingCover, uuid) {
+  if (!pendingCover) return null;
+  if (pendingCover.file) {
+    const ext = pendingCover.file.name.split('.').pop() || 'jpg';
+    const filename = `${uuid}_${Date.now()}.${ext}`;
+    const url = await supaUploadCapa(pendingCover.file, filename);
+    return url || pendingCover.dataUrl; // fallback to base64 if upload fails
+  }
+  return pendingCover.dataUrl || null;
+}
+
+// ── Sync status indicator ──────────────────────────────────────────────
+function showSyncStatus(state, msg) {
+  const el = document.getElementById('sync-status');
+  if (!el) return;
+  if (state === 'ok') {
+    el.innerHTML = '<i class="ti ti-cloud-check" style="color:#2d6a4f;font-size:16px;" title="Sincronizado"></i>';
+  } else if (state === 'saving') {
+    el.innerHTML = '<i class="ti ti-loader" style="color:#74c69d;font-size:16px;animation:spin 1s linear infinite;" title="A guardar..."></i>';
+  } else {
+    el.innerHTML = '<i class="ti ti-cloud-off" style="color:#b5322a;font-size:16px;" title="Offline — dados locais"></i>';
+  }
+}
 
 // ── Tabs ───────────────────────────────────────────────────────────────
 function showTab(t) {
@@ -718,10 +911,10 @@ function handleCoverUpload(e, mode) {
   if (!file) return;
   const reader = new FileReader();
   reader.onload = ev => {
-    const data = ev.target.result;
-    if (mode === 'add') pendingCoverAdd = data;
-    else pendingCoverEdit = data;
-    document.getElementById('cover-img-' + mode).src = data;
+    const dataUrl = ev.target.result;
+    if (mode === 'add') pendingCoverAdd = { file, dataUrl };
+    else pendingCoverEdit = { file, dataUrl };
+    document.getElementById('cover-img-' + mode).src = dataUrl;
     document.getElementById('cover-ph-' + mode).style.display   = 'none';
     document.getElementById('cover-prev-' + mode).style.display = 'block';
   };
@@ -747,26 +940,35 @@ function generateAddUUID() {
 // ── Active books (ativo === 1) ─────────────────────────────────────────
 function activeBooks() { return books.filter(b => b.ativo === 1); }
 
-// ── Create new history record from base fields ─────────────────────────
-function newRecord(base, overrides) {
+// ── Create new history record ──────────────────────────────────────────
+async function newRecord(base, overrides, capaFile) {
   const now = new Date().toISOString();
-  // mark all previous records for this uuid as inactive
+  await markOldVersionsInactive(base.uuid);
   books.forEach(b => { if (b.uuid === base.uuid) b.ativo = 0; });
+  let capaUrl = overrides.capa !== undefined ? overrides.capa : base.capa;
+  if (capaFile) {
+    const uploaded = await uploadCapa(capaFile, base.uuid);
+    if (uploaded) capaUrl = uploaded;
+  }
   const rec = Object.assign({}, base, overrides, {
     registo_id: uuidv4(),
-    ativo: 1,
+    ativo:      1,
+    capa:       capaUrl,
     atualizado: now
   });
   books.push(rec);
+  await saveBook(rec);
   return rec;
 }
 
 // ── Add book ───────────────────────────────────────────────────────────
-function addBook() {
+async function addBook() {
   const titulo = document.getElementById('f-titulo').value.trim();
   if (!titulo) { alert('O título é obrigatório.'); return; }
+  showLoading('A guardar livro...');
   const uuid = document.getElementById('add-uuid').textContent;
   const now  = new Date().toISOString();
+  const capaUrl = await uploadCapa(pendingCoverAdd, uuid);
   const book = {
     uuid,
     registo_id:  uuidv4(),
@@ -780,7 +982,7 @@ function addBook() {
     isbn:        document.getElementById('f-isbn').value.trim(),
     status:      document.getElementById('f-status').value || defaultStatus(),
     notas:       document.getElementById('f-notas').value.trim(),
-    capa:        pendingCoverAdd || null,
+    capa:        capaUrl || null,
     data_inicio: '',
     data_fim:    '',
     leituras:    [],
@@ -788,7 +990,8 @@ function addBook() {
     atualizado:  now
   };
   books.push(book);
-  saveBooks();
+  await saveBook(book);
+  hideLoading();
   ['f-titulo','f-compra','f-isbn','f-notas'].forEach(id => { document.getElementById(id).value = ''; });
   ['f-autor','f-genero','f-localizacao','f-editora','f-status'].forEach(id => { document.getElementById(id).value = ''; });
   removeCover(null, 'add');
@@ -865,12 +1068,15 @@ function closeEditForm() {
   renderEditList();
 }
 
-function saveEdit() {
+async function saveEdit() {
   const b = activeBooks().find(x => x.uuid === editingBookId);
   if (!b) return;
   const titulo = document.getElementById('ef-titulo').value.trim();
   if (!titulo) { alert('O título é obrigatório.'); return; }
-  newRecord(b, {
+  showLoading('A guardar alterações...');
+  const capaFile = pendingCoverEdit && pendingCoverEdit.file ? pendingCoverEdit : null;
+  const capaVal  = pendingCoverEdit && !pendingCoverEdit.file ? pendingCoverEdit.dataUrl : b.capa;
+  await newRecord(b, {
     titulo,
     autor:       document.getElementById('ef-autor').value,
     genero:      document.getElementById('ef-genero').value,
@@ -880,27 +1086,66 @@ function saveEdit() {
     isbn:        document.getElementById('ef-isbn').value.trim(),
     status:      document.getElementById('ef-status').value || b.status,
     notas:       document.getElementById('ef-notas').value.trim(),
-    capa:        pendingCoverEdit !== undefined ? pendingCoverEdit : b.capa,
-  });
-  saveBooks();
+    capa:        capaVal,
+  }, capaFile);
+  hideLoading();
   closeEditForm();
   showTab('biblioteca');
 }
 
 function deleteFromEdit() {
   const b = activeBooks().find(x => x.uuid === editingBookId);
-  if (!b || !confirm('Remover "' + b.titulo + '" e todo o seu histórico?')) return;
-  books = books.filter(x => x.uuid !== editingBookId);
-  saveBooks();
-  closeEditForm();
+  if (!b) return;
+  showConfirm(
+    'Remover livro?',
+    '"' + b.titulo + '" e todo o seu histórico serão eliminados.',
+    async () => {
+      showLoading('A remover...');
+      await supaDelete('livros', `uuid=eq.${editingBookId}`);
+      books = books.filter(x => x.uuid !== editingBookId);
+      localStorage.setItem('bib_books', JSON.stringify(books));
+      hideLoading();
+      closeEditForm();
+      showTab('biblioteca');
+    }
+  );
 }
+
+// ── Custom confirm dialog ──────────────────────────────────────────────
+let _confirmCallback = null;
+function showConfirm(msg, sub, cb) {
+  document.getElementById('confirm-msg').textContent = msg;
+  document.getElementById('confirm-sub').textContent = sub || '';
+  _confirmCallback = cb;
+  document.getElementById('confirm-overlay').classList.add('open');
+}
+function confirmOk() {
+  document.getElementById('confirm-overlay').classList.remove('open');
+  if (_confirmCallback) { _confirmCallback(); _confirmCallback = null; }
+}
+function confirmCancel() {
+  document.getElementById('confirm-overlay').classList.remove('open');
+  _confirmCallback = null;
+}
+// Wire the OK button once
+document.getElementById('confirm-ok-btn').addEventListener('click', confirmOk);
 
 // ── Delete from library view ───────────────────────────────────────────
 function deleteBook(uuid) {
   const b = activeBooks().find(x => x.uuid === uuid);
-  if (!b || !confirm('Remover "' + b.titulo + '" e todo o seu histórico?')) return;
-  books = books.filter(x => x.uuid !== uuid);
-  saveBooks(); updateFilters(); renderBooks(); renderStats();
+  if (!b) return;
+  showConfirm(
+    'Remover livro?',
+    '"' + b.titulo + '" e todo o seu histórico serão eliminados.',
+    async () => {
+      showLoading('A remover...');
+      await supaDelete('livros', `uuid=eq.${uuid}`);
+      books = books.filter(x => x.uuid !== uuid);
+      localStorage.setItem('bib_books', JSON.stringify(books));
+      hideLoading();
+      updateFilters(); renderBooks(); renderStats();
+    }
+  );
 }
 
 // ── Leituras — book list ───────────────────────────────────────────────
@@ -999,22 +1244,21 @@ function validateLeitDates() {
   return true;
 }
 
-function saveLeitura() {
+async function saveLeitura() {
   if (!validateLeitDates()) return;
   const b = activeBooks().find(x => x.uuid === leitSelectedUUID);
   if (!b) return;
+  showLoading('A guardar leitura...');
   const inicio     = document.getElementById('leit-inicio').value;
   const fim        = document.getElementById('leit-fim').value;
   const avaliacao  = document.getElementById('leit-avaliacao').value;
   const comentario = document.getElementById('leit-comentario').value.trim();
 
-  // build updated leituras array (update last entry or push new)
   const leituras = JSON.parse(JSON.stringify(b.leituras || []));
   const entry = { inicio, fim, avaliacao, comentario, registado: new Date().toISOString() };
   if (leituras.length) leituras[leituras.length - 1] = entry;
   else leituras.push(entry);
 
-  // determine new status
   let newStatus = b.status;
   if (inicio && fim) {
     const lido = refs.estados.find(e => /^lido$/i.test(e.trim())) || refs.estados.find(e => /lido/i.test(e) && !/não|nao/i.test(e));
@@ -1024,16 +1268,9 @@ function saveLeitura() {
     if (aLer) newStatus = aLer;
   }
 
-  // create new history record carrying all book fields + updated leitura data
-  newRecord(b, {
-    status:      newStatus,
-    data_inicio: inicio,
-    data_fim:    fim,
-    leituras
-  });
-  saveBooks();
+  await newRecord(b, { status: newStatus, data_inicio: inicio, data_fim: fim, leituras });
+  hideLoading();
 
-  // refresh badge in detail header
   document.getElementById('leit-status-badge').innerHTML = statusBadge(newStatus);
   const newB = activeBooks().find(x => x.uuid === leitSelectedUUID);
   renderLeitHistory(newB);
@@ -1042,10 +1279,7 @@ function saveLeitura() {
   const msg = document.getElementById('leit-save-msg');
   msg.textContent = '✓ Leitura guardada!';
   msg.style.display = 'inline';
-  setTimeout(() => {
-    msg.style.display = 'none';
-    closeLeitDetail();
-  }, 1200);
+  setTimeout(() => { msg.style.display = 'none'; closeLeitDetail(); }, 1200);
 }
 
 function renderLeitHistory(b) {
@@ -1219,15 +1453,22 @@ function openBookDetail(uuid) {
   const b = activeBooks().find(x => x.uuid === uuid);
   if (!b) return;
 
-  // cover
+  // cover — use best available across all versions
+  const allRecs = [...books.filter(x => x.uuid === uuid)]
+    .sort((a,r) => (r.atualizado||r.criado||'').localeCompare(a.atualizado||a.criado||''));
+  function bestVal(field) {
+    for (const r of allRecs) { if (r[field] && r[field].toString().trim()) return r[field]; }
+    return '';
+  }
+  const bestCapa = bestVal('capa');
   const cover = document.getElementById('dm-cover');
   cover.querySelectorAll('img, i.ti').forEach(el => el.remove());
-  if (b.capa) {
+  if (bestCapa) {
     const img = document.createElement('img');
-    img.src = b.capa; img.alt = 'Capa';
+    img.src = bestCapa; img.alt = 'Capa';
     img.style.cssText = 'cursor:zoom-in;';
     img.title = 'Ver foto completa';
-    img.onclick = (e) => { e.stopPropagation(); openPhotoOverlay(b.capa); };
+    img.onclick = (e) => { e.stopPropagation(); openPhotoOverlay(bestCapa); };
     cover.insertBefore(img, cover.firstChild);
   } else {
     const ic = document.createElement('i');
@@ -1240,61 +1481,71 @@ function openBookDetail(uuid) {
   document.getElementById('dm-status').innerHTML   = statusBadge(b.status);
   document.getElementById('dm-uuid').textContent   = 'UUID: ' + b.uuid;
 
-  // fields grid
-  const fields = [
-    ['Género',      b.genero],
-    ['Editora',     b.editora],
-    ['ISBN',        b.isbn],
-    ['Localização', b.localizacao],
-    ['Data de compra', fmtDate(b.compra)],
-    ['Notas',       b.notas],
+  // fields grid — always show all fields, using best available value
+  const fieldDefs = [
+    ['Género',         bestVal('genero')],
+    ['Editora',        bestVal('editora')],
+    ['ISBN',           bestVal('isbn')],
+    ['Localização',    bestVal('localizacao')],
+    ['Data de compra', fmtDate(bestVal('compra'))],
+    ['Notas',          bestVal('notas')],
   ].filter(([,v]) => v);
-  document.getElementById('dm-fields').innerHTML = fields.map(([l,v]) =>
-    `<div class="detail-field"><div class="dlabel">${l}</div><div class="dval">${v}</div></div>`
-  ).join('');
+  document.getElementById('dm-fields').innerHTML = fieldDefs.length
+    ? fieldDefs.map(([l,v]) =>
+        `<div class="detail-field"><div class="dlabel">${l}</div><div class="dval">${v}</div></div>`
+      ).join('')
+    : '<div style="font-size:13px; color:#74c69d; grid-column:1/-1;">Sem campos adicionais preenchidos.</div>';
 
-  // reading block
-  const last = b.leituras && b.leituras.length ? b.leituras[b.leituras.length-1] : null;
-  const dias = daysBetween(b.data_inicio, b.data_fim);
-  document.getElementById('dm-reading-block').innerHTML = (b.data_inicio || b.data_fim) ? `
+  // reading block — use best available leitura data across versions
+  const bestInicio  = bestVal('data_inicio');
+  const bestFim     = bestVal('data_fim');
+  const bestLeituras = allRecs.find(r => r.leituras && r.leituras.length);
+  const lastLeit    = bestLeituras ? bestLeituras.leituras[bestLeituras.leituras.length-1] : null;
+  const dias = daysBetween(bestInicio, bestFim);
+  document.getElementById('dm-reading-block').innerHTML = (bestInicio || bestFim) ? `
     <div class="detail-section-title" style="margin-top:0.75rem;">Leitura</div>
     <div style="display:flex; gap:18px; flex-wrap:wrap; font-size:13px; color:#555;">
-      ${b.data_inicio ? `<span><i class="ti ti-player-play" style="font-size:11px;color:#0F6E56;"></i> Início: <strong>${fmtDate(b.data_inicio)}</strong></span>` : ''}
-      ${b.data_fim    ? `<span><i class="ti ti-player-stop" style="font-size:11px;color:#3B6D11;"></i> Fim: <strong>${fmtDate(b.data_fim)}</strong></span>` : '<span style="color:#0F6E56;">Em leitura...</span>'}
+      ${bestInicio ? `<span><i class="ti ti-player-play" style="font-size:11px;color:#0F6E56;"></i> Início: <strong>${fmtDate(bestInicio)}</strong></span>` : ''}
+      ${bestFim    ? `<span><i class="ti ti-player-stop" style="font-size:11px;color:#3B6D11;"></i> Fim: <strong>${fmtDate(bestFim)}</strong></span>` : '<span style="color:#0F6E56;">Em leitura...</span>'}
       ${dias !== null ? `<span><i class="ti ti-clock" style="font-size:11px;"></i> ${dias} dias</span>` : ''}
-      ${last && last.avaliacao ? `<span style="color:#BA7517;">${stars(last.avaliacao)}</span>` : ''}
+      ${lastLeit && lastLeit.avaliacao ? `<span style="color:#BA7517;">${stars(lastLeit.avaliacao)}</span>` : ''}
     </div>
-    ${last && last.comentario ? `<p style="margin-top:8px; font-size:13px; color:#52796f; font-style:italic;">"${last.comentario}"</p>` : ''}
+    ${lastLeit && lastLeit.comentario ? `<p style="margin-top:8px; font-size:13px; color:#52796f; font-style:italic;">"${lastLeit.comentario}"</p>` : ''}
   ` : '';
 
-  // version history — most recent first
+  // version history — skip active (already shown above), show older ones collapsible
   const allVersions = [...books.filter(x => x.uuid === uuid)]
     .sort((a,b) => (b.atualizado||b.criado||'').localeCompare(a.atualizado||a.criado||''));
   const totalVersions = allVersions.length;
-  document.getElementById('dm-versions').innerHTML = allVersions.length ? allVersions.map((v, i) => {
-    const isActive = v.ativo === 1;
+  const olderVersions = allVersions.filter(v => v.ativo !== 1);
+  document.getElementById('dm-versions-title').style.display = olderVersions.length ? 'block' : 'none';
+
+  document.getElementById('dm-versions').innerHTML = olderVersions.length ? olderVersions.map((v, i) => {
     const ts = v.atualizado || v.criado || '';
     const tsLabel = ts ? ts.replace('T',' ').substring(0,16) : '—';
-    const vNum = totalVersions - i; // most recent gets highest number
-    return `<div class="version-row ${isActive ? 'active-ver' : ''}">
-      <div class="ver-header">
-        <span style="font-weight:500; color:#2d6a4f;">Versão ${vNum} ${isActive ? '' : '<span style="font-size:10px;color:#74c69d;">· ' + tsLabel + '</span>'}</span>
-        <span class="ver-badge ${isActive ? 'act' : 'hist'}">${isActive ? 'Atual' : 'Histórico'}</span>
+    const vNum = totalVersions - 1 - i; // active is totalVersions, older go down
+    const vid = 'ver-' + (v.registo_id || i);
+    return `<details style="background:#f0f7f2; border:1px solid #b7dfc4; border-radius:8px; margin-bottom:6px; overflow:hidden;">
+      <summary style="padding:10px 14px; cursor:pointer; font-size:13px; font-weight:500; color:#2d6a4f; display:flex; align-items:center; justify-content:space-between; list-style:none; -webkit-appearance:none;">
+        <span><i class="ti ti-history" style="font-size:12px; margin-right:6px;"></i>Versão ${vNum}</span>
+        <span style="font-size:11px; color:#74c69d; font-weight:400;">${tsLabel}</span>
+      </summary>
+      <div style="padding:0 14px 12px; border-top:1px solid #b7dfc4;">
+        <div style="font-size:10px; font-family:monospace; color:#b7dfc4; margin:8px 0 8px;">${v.registo_id || '—'}</div>
+        <div class="ver-fields">
+          ${v.titulo      ? `<span><b>Título:</b> ${v.titulo}</span>` : ''}
+          ${v.autor       ? `<span><b>Autor:</b> ${v.autor}</span>` : ''}
+          ${v.status      ? `<span><b>Estado:</b> ${v.status}</span>` : ''}
+          ${v.localizacao ? `<span><b>Local:</b> ${v.localizacao}</span>` : ''}
+          ${v.editora     ? `<span><b>Editora:</b> ${v.editora}</span>` : ''}
+          ${v.isbn        ? `<span><b>ISBN:</b> ${v.isbn}</span>` : ''}
+          ${v.data_inicio ? `<span><b>Início leitura:</b> ${fmtDate(v.data_inicio)}</span>` : ''}
+          ${v.data_fim    ? `<span><b>Fim leitura:</b> ${fmtDate(v.data_fim)}</span>` : ''}
+          ${v.notas       ? `<span style="grid-column:1/-1;"><b>Notas:</b> ${v.notas}</span>` : ''}
+        </div>
       </div>
-      ${isActive ? `<div style="font-size:11px; color:#52796f; margin-bottom:6px;"><i class="ti ti-clock" style="font-size:10px;"></i> ${tsLabel}</div>` : ''}
-      <div style="font-size:10px; font-family:monospace; color:#b7dfc4; margin-bottom:6px;">${v.registo_id || '—'}</div>
-      <div class="ver-fields">
-        ${v.titulo      ? `<span><b>Título:</b> ${v.titulo}</span>` : ''}
-        ${v.autor       ? `<span><b>Autor:</b> ${v.autor}</span>` : ''}
-        ${v.status      ? `<span><b>Estado:</b> ${v.status}</span>` : ''}
-        ${v.localizacao ? `<span><b>Local:</b> ${v.localizacao}</span>` : ''}
-        ${v.editora     ? `<span><b>Editora:</b> ${v.editora}</span>` : ''}
-        ${v.data_inicio ? `<span><b>Início leitura:</b> ${fmtDate(v.data_inicio)}</span>` : ''}
-        ${v.data_fim    ? `<span><b>Fim leitura:</b> ${fmtDate(v.data_fim)}</span>` : ''}
-        ${v.notas       ? `<span style="grid-column:1/-1;"><b>Notas:</b> ${v.notas}</span>` : ''}
-      </div>
-    </div>`;
-  }).join('') : '<p style="font-size:13px; color:#74c69d;">Sem histórico de versões.</p>';
+    </details>`;
+  }).join('') : '<p style="font-size:12px; color:#b7dfc4; font-style:italic;">Sem versões anteriores.</p>';
 
   document.getElementById('detail-overlay').classList.add('open');
   document.body.style.overflow = 'hidden';
@@ -1736,9 +1987,13 @@ function applyIosTouchFix() {
 }
 
 // ── Init ───────────────────────────────────────────────────────────────
-updateFilters();
-renderStats();
-renderBooks();
+(async () => {
+  await loadFromSupabase();
+  updateFilters();
+  renderStats();
+  renderBooks();
+  showSyncStatus('ok');
+})();
 </script>
 </body>
 </html>
