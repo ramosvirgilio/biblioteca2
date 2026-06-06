@@ -1734,47 +1734,76 @@ async function lookupISBN(isbn, mode) {
   const isbnEl = document.getElementById(isAdd ? 'f-isbn' : 'ef-isbn');
 
   setLookupMsg(msgEl, 'loading', 'A pesquisar dados do livro...');
-  isbnEl.value = isbn;
+  isbnEl.value = isbn.toUpperCase();
 
-  try {
-    // Open Library API
-    const url = `https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`;
-    const res  = await fetch(url);
-    const data = await res.json();
-    const key  = `ISBN:${isbn}`;
-    const book = data[key];
+  // Try each source in order, stop at first success
+  const result = await tryOpenLibraryISBN(isbn)
+              || await tryOpenLibraryBooks(isbn)
+              || await tryGoogleBooks(isbn);
 
-    if (!book) {
-      // fallback: Google Books API
-      const gr  = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}`);
-      const gd  = await gr.json();
-      if (gd.totalItems > 0) {
-        const info = gd.items[0].volumeInfo;
-        fillFromLookup(mode, isbn, {
-          titulo:  info.title || '',
-          autor:   (info.authors || []).join(', '),
-          editora: (info.publisher || ''),
-        });
-        setLookupMsg(msgEl, 'ok', `✓ Dados encontrados via Google Books.`);
-      } else {
-        setLookupMsg(msgEl, 'error', 'Livro não encontrado. Preencha os campos manualmente.');
-      }
-      closeScanner();
-      return;
-    }
-
-    fillFromLookup(mode, isbn, {
-      titulo:  book.title || '',
-      autor:   (book.authors || []).map(a => a.name).join(', '),
-      editora: (book.publishers || []).map(p => p.name).join(', '),
-    });
-    setLookupMsg(msgEl, 'ok', `✓ Dados preenchidos automaticamente.`);
-    closeScanner();
-
-  } catch(e) {
-    setLookupMsg(msgEl, 'error', 'Erro de rede. Verifique a ligação e tente novamente.');
-    closeScanner();
+  if (result) {
+    fillFromLookup(mode, isbn, result);
+    setLookupMsg(msgEl, 'ok', `✓ Dados encontrados: ${result._source}`);
+  } else {
+    setLookupMsg(msgEl, 'error', 'Livro não encontrado. Preencha os campos manualmente.');
   }
+  closeScanner();
+}
+
+// Source 1: Open Library /isbn/ endpoint (best CORS support)
+async function tryOpenLibraryISBN(isbn) {
+  try {
+    const r = await fetch(`https://openlibrary.org/isbn/${isbn}.json`, { signal: AbortSignal.timeout(6000) });
+    if (!r.ok) return null;
+    const d = await r.json();
+    if (!d.title) return null;
+    // fetch authors
+    let autores = '';
+    if (d.authors && d.authors.length) {
+      try {
+        const ar = await fetch(`https://openlibrary.org${d.authors[0].key}.json`, { signal: AbortSignal.timeout(4000) });
+        if (ar.ok) { const ad = await ar.json(); autores = ad.name || ad.personal_name || ''; }
+      } catch(_) {}
+    }
+    // publisher
+    const editora = (d.publishers && d.publishers[0]) || '';
+    return { titulo: d.title, autor: autores, editora, _source: 'Open Library' };
+  } catch(_) { return null; }
+}
+
+// Source 2: Open Library Books API (bibkeys format)
+async function tryOpenLibraryBooks(isbn) {
+  try {
+    const r = await fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`, { signal: AbortSignal.timeout(6000) });
+    if (!r.ok) return null;
+    const d = await r.json();
+    const book = d[`ISBN:${isbn}`];
+    if (!book || !book.title) return null;
+    return {
+      titulo:  book.title,
+      autor:   (book.authors  || []).map(a => a.name).join(', '),
+      editora: (book.publishers || []).map(p => p.name).join(', '),
+      _source: 'Open Library'
+    };
+  } catch(_) { return null; }
+}
+
+// Source 3: Google Books
+async function tryGoogleBooks(isbn) {
+  try {
+    const r = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}&maxResults=1`, { signal: AbortSignal.timeout(6000) });
+    if (!r.ok) return null;
+    const d = await r.json();
+    if (!d.totalItems || !d.items) return null;
+    const info = d.items[0].volumeInfo;
+    if (!info.title) return null;
+    return {
+      titulo:  info.title,
+      autor:   (info.authors  || []).join(', '),
+      editora: info.publisher || '',
+      _source: 'Google Books'
+    };
+  } catch(_) { return null; }
 }
 
 function fillFromLookup(mode, isbn, info) {
