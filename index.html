@@ -629,7 +629,15 @@ async function supaGet(table, params = '') {
   return r.json();
 }
 async function supaPost(table, body) {
-  const r = await fetch(`${SUPA_URL}/rest/v1/${table}`, { method: 'POST', headers: SUPA_HEADERS, body: JSON.stringify(body) });
+  // Use upsert so duplicate calls are idempotent (on_conflict = registo_id for livros)
+  const isLivros = table === 'livros';
+  const headers = { ...SUPA_HEADERS,
+    'Prefer': isLivros ? 'resolution=merge-duplicates,return=representation' : 'return=representation'
+  };
+  const url = isLivros
+    ? `${SUPA_URL}/rest/v1/${table}?on_conflict=registo_id`
+    : `${SUPA_URL}/rest/v1/${table}`;
+  const r = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
   return r.json();
 }
 async function supaPatch(table, params, body) {
@@ -664,8 +672,9 @@ const DEFAULT_REFS = {
 let books = [];
 let refs  = JSON.parse(JSON.stringify(DEFAULT_REFS));
 let editingBookId   = null;
-let pendingCoverAdd  = null;  // {file, dataUrl} or null
-let pendingCoverEdit = null;  // {file, dataUrl} or null
+let pendingCoverAdd  = null;
+let pendingCoverEdit = null;
+let isSaving = false;  // prevents double-tap duplicate saves
 
 function defaultStatus() { return refs.estados[0] || 'Não lido'; }
 
@@ -963,8 +972,10 @@ async function newRecord(base, overrides, capaFile) {
 
 // ── Add book ───────────────────────────────────────────────────────────
 async function addBook() {
+  if (isSaving) return;
   const titulo = document.getElementById('f-titulo').value.trim();
   if (!titulo) { alert('O título é obrigatório.'); return; }
+  isSaving = true;
   showLoading('A guardar livro...');
   const uuid = document.getElementById('add-uuid').textContent;
   const now  = new Date().toISOString();
@@ -991,6 +1002,7 @@ async function addBook() {
   };
   books.push(book);
   await saveBook(book);
+  isSaving = false;
   hideLoading();
   ['f-titulo','f-compra','f-isbn','f-notas'].forEach(id => { document.getElementById(id).value = ''; });
   ['f-autor','f-genero','f-localizacao','f-editora','f-status'].forEach(id => { document.getElementById(id).value = ''; });
@@ -1069,10 +1081,12 @@ function closeEditForm() {
 }
 
 async function saveEdit() {
+  if (isSaving) return;
   const b = activeBooks().find(x => x.uuid === editingBookId);
   if (!b) return;
   const titulo = document.getElementById('ef-titulo').value.trim();
   if (!titulo) { alert('O título é obrigatório.'); return; }
+  isSaving = true;
   showLoading('A guardar alterações...');
   const capaFile = pendingCoverEdit && pendingCoverEdit.file ? pendingCoverEdit : null;
   const capaVal  = pendingCoverEdit && !pendingCoverEdit.file ? pendingCoverEdit.dataUrl : b.capa;
@@ -1088,6 +1102,7 @@ async function saveEdit() {
     notas:       document.getElementById('ef-notas').value.trim(),
     capa:        capaVal,
   }, capaFile);
+  isSaving = false;
   hideLoading();
   closeEditForm();
   showTab('biblioteca');
@@ -1245,9 +1260,11 @@ function validateLeitDates() {
 }
 
 async function saveLeitura() {
+  if (isSaving) return;
   if (!validateLeitDates()) return;
   const b = activeBooks().find(x => x.uuid === leitSelectedUUID);
   if (!b) return;
+  isSaving = true;
   showLoading('A guardar leitura...');
   const inicio     = document.getElementById('leit-inicio').value;
   const fim        = document.getElementById('leit-fim').value;
@@ -1269,6 +1286,7 @@ async function saveLeitura() {
   }
 
   await newRecord(b, { status: newStatus, data_inicio: inicio, data_fim: fim, leituras });
+  isSaving = false;
   hideLoading();
 
   document.getElementById('leit-status-badge').innerHTML = statusBadge(newStatus);
@@ -1950,41 +1968,16 @@ function csvDateToISO(val) {
 }
 
 // ── iOS Safari touch fix ───────────────────────────────────────────────
-// Prevents the 300ms tap delay and fixes onclick not firing on iOS Safari
-// by listening to touchend and calling the button's onclick directly.
-(function() {
-  function iosTouchFix(selector) {
-    document.querySelectorAll(selector).forEach(el => {
-      el.addEventListener('touchend', function(e) {
-        e.preventDefault();
-        this.click();
-      }, { passive: false });
-    });
-  }
-  // Run once DOM is ready (script is at end of body so DOM is ready)
-  iosTouchFix('.tab');
-  iosTouchFix('.subtab');
-  iosTouchFix('.btn-primary');
-  iosTouchFix('.btn-sm');
-  iosTouchFix('.btn-export');
-  iosTouchFix('.btn-scan');
-  iosTouchFix('.edit-book-row');
-  iosTouchFix('.book-cover-thumb.clickable');
-})();
+// Use touch-action:manipulation (already in CSS) + a simple last-touch debounce
+// to prevent double-fire without causing duplicate events.
+let _lastTouch = 0;
+document.addEventListener('touchend', function(e) {
+  const now = Date.now();
+  if (now - _lastTouch < 400) { e.preventDefault(); return; }
+  _lastTouch = now;
+}, { passive: false });
 
-// Reapply after dynamic renders (book cards, edit list rows are generated later)
-function applyIosTouchFix() {
-  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-  if (!isIOS) return;
-  document.querySelectorAll('.edit-book-row, .book-cover-thumb.clickable, .btn-sm, .btn-primary').forEach(el => {
-    if (el._iosTouchFixed) return;
-    el._iosTouchFixed = true;
-    el.addEventListener('touchend', function(e) {
-      e.preventDefault();
-      this.click();
-    }, { passive: false });
-  });
-}
+function applyIosTouchFix() {} // no-op — CSS touch-action handles it
 
 // ── Init ───────────────────────────────────────────────────────────────
 (async () => {
