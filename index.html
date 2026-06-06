@@ -47,6 +47,7 @@ label { font-size: 12px; color: #52796f; font-weight: 600; display: block; margi
 input[type=text], input[type=date], input[type=search], select, textarea {
   width: 100%; border: 1px solid #b7dfc4; border-radius: 8px; padding: 8px 10px;
   font-size: 14px; font-family: inherit; background: #fff; color: #1a3d2b; outline: none;
+  text-transform: uppercase;
 }
 input:focus, select:focus, textarea:focus { border-color: #40916c; box-shadow: 0 0 0 2px #d8f3dc; }
 textarea { resize: vertical; min-height: 70px; }
@@ -657,7 +658,11 @@ async function supaUploadCapa(file, filename) {
   return null;
 }
 
-// ── UUID generator ─────────────────────────────────────────────────────
+// ── Uppercase helper ──────────────────────────────────────────────────
+function up(id) {
+  const el = document.getElementById(id);
+  return el ? el.value.trim().toUpperCase() : '';
+}
 function uuidv4() {
   return ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c =>
     (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
@@ -836,7 +841,7 @@ function showSubTab(s) {
 // ── Reference tables ───────────────────────────────────────────────────
 function addRef(key, inputId) {
   const inp = document.getElementById(inputId);
-  const val = inp.value.trim();
+  const val = inp.value.trim().toUpperCase();
   if (!val || refs[key].includes(val)) { inp.value = ''; return; }
   refs[key].push(val);
   if (key !== 'estados') refs[key].sort((a,b) => a.localeCompare(b));
@@ -973,7 +978,7 @@ async function newRecord(base, overrides, capaFile) {
 // ── Add book ───────────────────────────────────────────────────────────
 async function addBook() {
   if (isSaving) return;
-  const titulo = document.getElementById('f-titulo').value.trim();
+  const titulo = document.getElementById('f-titulo').value.trim().toUpperCase();
   if (!titulo) { alert('O título é obrigatório.'); return; }
   isSaving = true;
   showLoading('A guardar livro...');
@@ -985,14 +990,14 @@ async function addBook() {
     registo_id:  uuidv4(),
     ativo:       1,
     titulo,
-    autor:       document.getElementById('f-autor').value,
-    genero:      document.getElementById('f-genero').value,
-    localizacao: document.getElementById('f-localizacao').value,
+    autor:       document.getElementById('f-autor').value.toUpperCase(),
+    genero:      document.getElementById('f-genero').value.toUpperCase(),
+    localizacao: document.getElementById('f-localizacao').value.toUpperCase(),
     compra:      document.getElementById('f-compra').value,
-    editora:     document.getElementById('f-editora').value,
-    isbn:        document.getElementById('f-isbn').value.trim(),
+    editora:     document.getElementById('f-editora').value.toUpperCase(),
+    isbn:        document.getElementById('f-isbn').value.trim().toUpperCase(),
     status:      document.getElementById('f-status').value || defaultStatus(),
-    notas:       document.getElementById('f-notas').value.trim(),
+    notas:       document.getElementById('f-notas').value.trim().toUpperCase(),
     capa:        capaUrl || null,
     data_inicio: '',
     data_fim:    '',
@@ -1084,7 +1089,7 @@ async function saveEdit() {
   if (isSaving) return;
   const b = activeBooks().find(x => x.uuid === editingBookId);
   if (!b) return;
-  const titulo = document.getElementById('ef-titulo').value.trim();
+  const titulo = document.getElementById('ef-titulo').value.trim().toUpperCase();
   if (!titulo) { alert('O título é obrigatório.'); return; }
   isSaving = true;
   showLoading('A guardar alterações...');
@@ -1092,14 +1097,14 @@ async function saveEdit() {
   const capaVal  = pendingCoverEdit && !pendingCoverEdit.file ? pendingCoverEdit.dataUrl : b.capa;
   await newRecord(b, {
     titulo,
-    autor:       document.getElementById('ef-autor').value,
-    genero:      document.getElementById('ef-genero').value,
-    localizacao: document.getElementById('ef-localizacao').value,
+    autor:       document.getElementById('ef-autor').value.toUpperCase(),
+    genero:      document.getElementById('ef-genero').value.toUpperCase(),
+    localizacao: document.getElementById('ef-localizacao').value.toUpperCase(),
     compra:      document.getElementById('ef-compra').value,
-    editora:     document.getElementById('ef-editora').value,
-    isbn:        document.getElementById('ef-isbn').value.trim(),
+    editora:     document.getElementById('ef-editora').value.toUpperCase(),
+    isbn:        document.getElementById('ef-isbn').value.trim().toUpperCase(),
     status:      document.getElementById('ef-status').value || b.status,
-    notas:       document.getElementById('ef-notas').value.trim(),
+    notas:       document.getElementById('ef-notas').value.trim().toUpperCase(),
     capa:        capaVal,
   }, capaFile);
   isSaving = false;
@@ -1269,7 +1274,7 @@ async function saveLeitura() {
   const inicio     = document.getElementById('leit-inicio').value;
   const fim        = document.getElementById('leit-fim').value;
   const avaliacao  = document.getElementById('leit-avaliacao').value;
-  const comentario = document.getElementById('leit-comentario').value.trim();
+  const comentario = document.getElementById('leit-comentario').value.trim().toUpperCase();
 
   const leituras = JSON.parse(JSON.stringify(b.leituras || []));
   const entry = { inicio, fim, avaliacao, comentario, registado: new Date().toISOString() };
