@@ -1,0 +1,1732 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A Minha Biblioteca</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<style>
+/* ── Green palette ──
+   --g-dark:    #1a3d2b   (headings, active tab text, primary btn bg)
+   --g-mid:     #2d6a4f   (accents, icons, borders active)
+   --g-soft:    #40916c   (hover states, btn-edit)
+   --g-light:   #d8f3dc   (surface tints, badge backgrounds)
+   --g-pale:    #f0f7f2   (page bg, sub-tab bg)
+   --g-border:  #b7dfc4   (card borders, dividers)
+*/
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, sans-serif; background: #f0f7f2; color: #1a3d2b; min-height: 100vh; }
+.app { max-width: 780px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+h1 { font-size: 20px; font-weight: 500; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 8px; color: #1a3d2b; }
+
+/* ── iOS Safari touch fix ── */
+* { -webkit-tap-highlight-color: transparent; }
+button, label, .edit-book-row, .book-cover-thumb.clickable {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+}
+/* ── Main tabs ── */
+.tabs { display: flex; gap: 2px; margin-bottom: 0; border-bottom: 2px solid #b7dfc4; flex-wrap: wrap; background: #fff; border-radius: 10px 10px 0 0; padding: 0 4px; }
+.tab { background: none; border: none; border-bottom: 3px solid transparent; padding: 12px 16px; font-size: 14px; color: #52796f; cursor: pointer; margin-bottom: -2px; font-family: inherit; white-space: nowrap; min-height: 48px; display: inline-flex; align-items: center; gap: 5px; }
+.tab.active { color: #1a3d2b; border-bottom-color: #2d6a4f; font-weight: 600; }
+.tab:hover:not(.active) { color: #2d6a4f; background: #f0f7f2; border-radius: 8px 8px 0 0; }
+.section { display: none; }
+.section.active { display: block; }
+
+/* ── Sub-tabs ── */
+.subtabs-wrapper { background: #e8f5ec; border-bottom: 1px solid #b7dfc4; padding: 0 0 0 1rem; display: flex; gap: 2px; margin-bottom: 1.5rem; }
+.subtab { background: none; border: none; border-bottom: 2px solid transparent; padding: 10px 16px; font-size: 13px; color: #52796f; cursor: pointer; margin-bottom: -1px; font-family: inherit; white-space: nowrap; min-height: 44px; display: inline-flex; align-items: center; gap: 5px; }
+.subtab.active { color: #1a3d2b; border-bottom-color: #2d6a4f; font-weight: 600; }
+.subtab:hover:not(.active) { color: #2d6a4f; }
+.subsection { display: none; }
+.subsection.active { display: block; }
+
+/* ── Forms ── */
+label { font-size: 12px; color: #52796f; font-weight: 600; display: block; margin-bottom: 4px; }
+input[type=text], input[type=date], input[type=search], select, textarea {
+  width: 100%; border: 1px solid #b7dfc4; border-radius: 8px; padding: 8px 10px;
+  font-size: 14px; font-family: inherit; background: #fff; color: #1a3d2b; outline: none;
+}
+input:focus, select:focus, textarea:focus { border-color: #40916c; box-shadow: 0 0 0 2px #d8f3dc; }
+textarea { resize: vertical; min-height: 70px; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 1rem; }
+.form-group { display: flex; flex-direction: column; }
+.form-group.full { grid-column: 1 / -1; }
+.uuid-display { font-size: 11px; color: #74c69d; font-family: monospace; background: #f0f7f2; border: 1px solid #b7dfc4; border-radius: 6px; padding: 6px 10px; letter-spacing: 0.03em; }
+
+/* ── Cover upload ── */
+.cover-upload-area { border: 1.5px dashed #74c69d; border-radius: 12px; padding: 1.25rem; text-align: center; cursor: pointer; background: #fff; position: relative; min-height: 120px; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 8px; transition: background 0.15s; }
+.cover-upload-area:hover { background: #f0f7f2; }
+.cover-upload-area input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.cover-placeholder { color: #74c69d; font-size: 13px; }
+.cover-placeholder i { font-size: 30px; display: block; margin-bottom: 4px; color: #b7dfc4; }
+.cover-preview-wrap { position: relative; display: inline-block; pointer-events: none; }
+.cover-preview-img { width: 84px; height: 116px; object-fit: cover; border-radius: 6px; border: 1px solid #b7dfc4; display: block; }
+.cover-remove-btn { position: absolute; top: -8px; right: -8px; background: #b5322a; color: white; border: none; border-radius: 50%; width: 22px; height: 22px; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; pointer-events: all; }
+
+/* ── Buttons ── */
+.btn-primary { background: #2d6a4f; color: #fff; border: none; padding: 9px 20px; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; gap: 6px; }
+.btn-primary:hover { background: #1a3d2b; }
+.btn-sm { background: none; border: 1px solid #b7dfc4; padding: 4px 10px; border-radius: 8px; font-size: 12px; cursor: pointer; color: #52796f; font-family: inherit; display: inline-flex; align-items: center; gap: 4px; }
+.btn-sm:hover { background: #d8f3dc; color: #1a3d2b; }
+.btn-danger { color: #b5322a; border-color: #f4a79d80; }
+.btn-danger:hover { background: #fde8e6 !important; }
+.btn-success { color: #1a3d2b; border-color: #74c69d; }
+.btn-success:hover { background: #d8f3dc !important; }
+.btn-edit { color: #2d6a4f; border-color: #74c69d80; }
+.btn-edit:hover { background: #d8f3dc !important; }
+.btn-export { background: #1a3d2b; color: #fff; border: none; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 500; cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; gap: 6px; }
+.btn-export:hover { background: #2d6a4f; }
+
+/* ── Stats ── */
+.stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 1.5rem; }
+.stat-card { background: #fff; border-radius: 10px; padding: 0.9rem 1rem; border: 1px solid #b7dfc4; border-left: 4px solid #40916c; }
+.stat-label { font-size: 11px; color: #52796f; font-weight: 600; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+.stat-value { font-size: 24px; font-weight: 600; color: #1a3d2b; }
+
+/* ── Filter row ── */
+.filter-row { display: flex; gap: 8px; margin-bottom: 1rem; flex-wrap: wrap; align-items: center; }
+.filter-row input, .filter-row select { font-size: 13px; padding: 7px 10px; }
+
+/* ── Book cards ── */
+.book-card { background: #fff; border: 1px solid #b7dfc4; border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 10px; display: flex; gap: 14px; align-items: flex-start; transition: box-shadow 0.15s; }
+.book-card:hover { box-shadow: 0 2px 12px #b7dfc466; }
+.book-cover-thumb { flex-shrink: 0; width: 52px; height: 70px; border-radius: 4px; overflow: hidden; background: #d8f3dc; border: 1px solid #b7dfc4; display: flex; align-items: center; justify-content: center; }
+.book-cover-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.book-cover-thumb i { font-size: 22px; color: #74c69d; }
+.book-body { flex: 1; min-width: 0; }
+.book-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.book-title { font-size: 15px; font-weight: 600; color: #1a3d2b; }
+.book-author { font-size: 13px; color: #52796f; margin-top: 2px; }
+.book-uuid { font-size: 10px; color: #b7dfc4; font-family: monospace; margin-top: 2px; letter-spacing: 0.03em; }
+.book-actions { display: flex; gap: 6px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
+.book-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+.badge { font-size: 11px; padding: 2px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; font-weight: 500; }
+.badge-loc     { background: #d8f3dc; color: #1a3d2b; }
+.badge-date    { background: #e8f5ec; color: #2d6a4f; }
+.badge-unread  { background: #fff3cd; color: #7d5a00; }
+.badge-reading { background: #d8f3dc; color: #1a3d2b; }
+.badge-done    { background: #b7dfc4; color: #1a3d2b; }
+.badge-custom  { background: #e8f5ec; color: #40916c; }
+.reading-info { margin-top: 8px; padding-top: 8px; border-top: 1px solid #e8f5ec; font-size: 12px; color: #52796f; display: flex; gap: 14px; flex-wrap: wrap; }
+
+/* ── Reference tables ── */
+.tables-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+.table-panel { background: #fff; border: 1px solid #b7dfc4; border-radius: 12px; padding: 1.25rem; }
+.table-panel h3 { font-size: 14px; font-weight: 600; margin-bottom: 12px; display: flex; align-items: center; gap: 6px; color: #2d6a4f; }
+.table-add-row { display: flex; gap: 8px; margin-bottom: 10px; }
+.table-add-row input { flex: 1; font-size: 13px; padding: 6px 10px; }
+.ref-list { list-style: none; max-height: 180px; overflow-y: auto; }
+.ref-list li { display: flex; align-items: center; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid #e8f5ec; font-size: 13px; }
+.ref-list li:last-child { border-bottom: none; }
+.ref-list .del-btn { background: none; border: none; color: #b7dfc4; cursor: pointer; font-size: 16px; padding: 0 4px; line-height: 1; }
+.ref-list .del-btn:hover { color: #b5322a; }
+.ref-list .default-badge { font-size: 10px; background: #d8f3dc; color: #1a3d2b; padding: 1px 6px; border-radius: 4px; margin-left: 6px; font-weight: 600; }
+
+/* ── Edit list ── */
+.edit-search { margin-bottom: 1rem; }
+.edit-book-row { background: #fff; border: 1px solid #b7dfc4; border-radius: 10px; padding: 10px 14px; margin-bottom: 8px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: background 0.12s; }
+.edit-book-row:hover { background: #f0f7f2; }
+.edit-book-row .ecover { width: 36px; height: 48px; border-radius: 3px; overflow: hidden; background: #d8f3dc; border: 1px solid #b7dfc4; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.edit-book-row .ecover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.edit-book-row .ecover i { font-size: 16px; color: #74c69d; }
+.edit-book-row .einfo { flex: 1; min-width: 0; }
+.edit-book-row .etitle { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #1a3d2b; }
+.edit-book-row .emeta  { font-size: 12px; color: #52796f; }
+.edit-form { background: #fff; border: 1px solid #b7dfc4; border-radius: 12px; padding: 1.25rem; margin-top: 0; }
+.edit-form-header { display: flex; align-items: center; gap: 10px; margin-bottom: 1.25rem; padding-bottom: 1rem; border-bottom: 1px solid #e8f5ec; }
+.edit-form-header h3 { font-size: 15px; font-weight: 500; flex: 1; color: #1a3d2b; }
+
+/* ── Modal ── */
+.modal-bg { display: none; position: fixed; inset: 0; background: rgba(10,40,20,0.45); z-index: 100; align-items: center; justify-content: center; padding: 1rem; }
+.modal-bg.open { display: flex; }
+.modal { background: #fff; border-radius: 12px; padding: 1.5rem; width: 100%; max-width: 440px; max-height: 90vh; overflow-y: auto; border: 1px solid #b7dfc4; }
+.modal-title { font-size: 16px; font-weight: 500; margin-bottom: 1rem; color: #1a3d2b; }
+.modal-footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 1rem; }
+
+.empty-state { text-align: center; padding: 3rem 1rem; color: #74c69d; font-size: 14px; }
+.empty-state i { font-size: 40px; display: block; margin-bottom: 8px; color: #b7dfc4; }
+.success-msg { margin-top: 10px; font-size: 13px; color: #2d6a4f; display: none; }
+
+@media (max-width: 520px) {
+  .form-grid { grid-template-columns: 1fr; }
+  .form-group.full { grid-column: 1; }
+  .stats-row { grid-template-columns: 1fr 1fr; }
+  .tables-grid { grid-template-columns: 1fr; }
+}
+
+/* ── Book detail modal ── */
+.detail-overlay { display:none; position:fixed; inset:0; background:rgba(10,40,20,0.5); z-index:200; align-items:flex-start; justify-content:center; padding:2rem 1rem; overflow-y:auto; }
+.detail-overlay.open { display:flex; }
+.detail-modal { background:#fff; border-radius:16px; width:100%; max-width:560px; overflow:hidden; border:1px solid #b7dfc4; }
+.detail-modal-cover { width:100%; height:220px; background:#d8f3dc; display:flex; align-items:center; justify-content:center; position:relative; overflow:hidden; }
+.detail-modal-cover img { width:100%; height:100%; object-fit:cover; }
+.detail-modal-cover i { font-size:64px; color:#74c69d; }
+.detail-modal-cover-overlay { position:absolute; inset:0; background:linear-gradient(to bottom, transparent 40%, rgba(10,40,20,0.55)); }
+.detail-modal-body { padding:1.5rem; }
+.detail-close { position:absolute; top:12px; right:12px; background:rgba(10,40,20,0.4); color:#fff; border:none; border-radius:50%; width:32px; height:32px; font-size:18px; cursor:pointer; display:flex; align-items:center; justify-content:center; line-height:1; }
+.detail-close:hover { background:rgba(10,40,20,0.7); }
+.detail-field-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px 20px; margin:1rem 0; }
+.detail-field { font-size:13px; }
+.detail-field .dlabel { font-size:11px; color:#52796f; font-weight:600; margin-bottom:2px; text-transform:uppercase; letter-spacing:0.04em; }
+.detail-field .dval { color:#1a3d2b; }
+.detail-section-title { font-size:11px; color:#52796f; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; margin:1.25rem 0 8px; padding-top:1rem; border-top:1px solid #e8f5ec; }
+.version-row { background:#f0f7f2; border:1px solid #b7dfc4; border-radius:8px; padding:10px 14px; margin-bottom:8px; font-size:12px; }
+.version-row.active-ver { border-color:#2d6a4f; background:#d8f3dc; }
+.version-row .ver-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+.version-row .ver-badge { font-size:10px; padding:2px 8px; border-radius:4px; font-weight:600; }
+.version-row .ver-badge.act { background:#2d6a4f; color:#fff; }
+.version-row .ver-badge.hist { background:#e8f5ec; color:#52796f; }
+.version-row .ver-fields { display:flex; flex-wrap:wrap; gap:6px 18px; color:#2d6a4f; }
+.book-cover-thumb.clickable { cursor:pointer; transition:opacity 0.15s; }
+.book-cover-thumb.clickable:hover { opacity:0.8; }
+/* ── Scan button ── */
+.btn-scan { background: #2d6a4f; color: #fff; border: none; padding: 8px 12px; border-radius: 8px; font-size: 16px; cursor: pointer; display: inline-flex; align-items: center; flex-shrink: 0; }
+.btn-scan:hover { background: #1a3d2b; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1><i class="ti ti-books"></i> A Minha Biblioteca</h1>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('biblioteca')" id="tab-biblioteca"><i class="ti ti-layout-list"></i> Biblioteca</button>
+    <button class="tab" onclick="showTab('livro')" id="tab-livro"><i class="ti ti-book"></i> Livro</button>
+    <button class="tab" onclick="showTab('leituras')" id="tab-leituras"><i class="ti ti-book-open"></i> Leituras</button>
+    <button class="tab" onclick="showTab('tabelas')" id="tab-tabelas"><i class="ti ti-table"></i> Tabelas</button>
+  </div>
+
+  <!-- ════════════════ BIBLIOTECA ════════════════ -->
+  <div class="section active" id="sec-biblioteca" style="padding-top:1.5rem;">
+    <div class="stats-row" id="stats-row"></div>
+    <div class="filter-row">
+      <input type="search" id="search" placeholder="Pesquisar título ou autor..." oninput="renderBooks()" style="flex:1; min-width:150px;">
+      <select onchange="renderBooks()" id="filter-status" style="width:auto;">
+        <option value="">Todos os estados</option>
+      </select>
+      <select onchange="renderBooks()" id="filter-loc" style="width:auto;">
+        <option value="">Todas as localizações</option>
+      </select>
+      <button class="btn-export" onclick="exportCSV()"><i class="ti ti-download"></i> CSV</button>
+      <label class="btn-export" style="background:#40916c; cursor:pointer;" title="Importar CSV">
+        <i class="ti ti-upload"></i> Importar
+        <input type="file" id="csv-import-input" accept=".csv" style="display:none;" onchange="importCSV(event)">
+      </label>
+    </div>
+    <div id="book-list"></div>
+  </div>
+
+  <!-- ════════════════ LIVRO (com sub-tabs) ════════════════ -->
+  <div class="section" id="sec-livro">
+    <div class="subtabs-wrapper">
+      <button class="subtab active" onclick="showSubTab('adicionar')" id="subtab-adicionar"><i class="ti ti-plus"></i> Adicionar livro</button>
+      <button class="subtab" onclick="showSubTab('editar')" id="subtab-editar"><i class="ti ti-edit"></i> Editar livro</button>
+    </div>
+
+    <!-- SUB: Adicionar -->
+    <div class="subsection active" id="subsec-adicionar">
+      <div class="form-group full" style="margin-bottom:14px;">
+        <label>Foto da capa</label>
+        <div class="cover-upload-area" id="upload-area-add">
+          <input type="file" accept="image/*" id="f-capa" onchange="handleCoverUpload(event,'add')">
+          <div id="cover-ph-add">
+            <div class="cover-placeholder"><i class="ti ti-photo"></i>Clique para carregar a capa</div>
+          </div>
+          <div id="cover-prev-add" style="display:none; pointer-events:none;">
+            <div class="cover-preview-wrap">
+              <img id="cover-img-add" class="cover-preview-img" src="" alt="Capa">
+              <button class="cover-remove-btn" onclick="removeCover(event,'add')" style="pointer-events:all;">×</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>UUID (gerado automaticamente)</label>
+          <div class="uuid-display" id="add-uuid">—</div>
+        </div>
+        <div class="form-group full">
+          <label>Título *</label>
+          <input type="text" id="f-titulo" placeholder="Título do livro">
+        </div>
+        <div class="form-group">
+          <label>Autor</label>
+          <select id="f-autor"><option value="">— Selecionar —</option></select>
+        </div>
+        <div class="form-group">
+          <label>Género</label>
+          <select id="f-genero"><option value="">— Selecionar —</option></select>
+        </div>
+        <div class="form-group">
+          <label>Localização na estante</label>
+          <select id="f-localizacao"><option value="">— Selecionar —</option></select>
+        </div>
+        <div class="form-group">
+          <label>Data de compra</label>
+          <input type="date" id="f-compra">
+        </div>
+        <div class="form-group">
+          <label>Editora</label>
+          <select id="f-editora"><option value="">— Selecionar —</option></select>
+        </div>
+        <div class="form-group">
+          <label>ISBN</label>
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="f-isbn" placeholder="ISBN" style="flex:1;" oninput="isbnTyped('f-isbn')">
+            <button class="btn-scan" onclick="openScanner('add')" title="Ler código de barras"><i class="ti ti-barcode"></i></button>
+          </div>
+          <div id="isbn-lookup-msg" style="font-size:12px; margin-top:5px; display:none;"></div>
+        </div>
+        <div class="form-group">
+          <label>Estado inicial</label>
+          <select id="f-status"><option value="">— Selecionar —</option></select>
+        </div>
+        <div class="form-group full">
+          <label>Notas</label>
+          <textarea id="f-notas" placeholder="Notas pessoais sobre o livro..."></textarea>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="addBook()"><i class="ti ti-plus"></i> Guardar livro</button>
+      <p class="success-msg" id="add-msg"></p>
+    </div>
+
+    <!-- SUB: Editar -->
+    <div class="subsection" id="subsec-editar">
+      <input type="search" class="edit-search" id="edit-search" placeholder="Pesquisar livro para editar..." oninput="renderEditList()">
+      <div id="edit-list"></div>
+      <div id="edit-form-wrapper" style="display:none; margin-top:1rem;">
+        <div class="edit-form">
+          <div class="edit-form-header">
+            <button class="btn-sm" onclick="closeEditForm()"><i class="ti ti-arrow-left"></i> Voltar</button>
+            <h3 id="edit-form-title">Editar livro</h3>
+          </div>
+          <div class="form-group full" style="margin-bottom:14px;">
+            <label>Foto da capa</label>
+            <div class="cover-upload-area" id="upload-area-edit">
+              <input type="file" accept="image/*" id="ef-capa" onchange="handleCoverUpload(event,'edit')">
+              <div id="cover-ph-edit">
+                <div class="cover-placeholder"><i class="ti ti-photo"></i>Clique para carregar a capa</div>
+              </div>
+              <div id="cover-prev-edit" style="display:none; pointer-events:none;">
+                <div class="cover-preview-wrap">
+                  <img id="cover-img-edit" class="cover-preview-img" src="" alt="Capa">
+                  <button class="cover-remove-btn" onclick="removeCover(event,'edit')" style="pointer-events:all;">×</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="form-group full">
+              <label>UUID</label>
+              <div class="uuid-display" id="ef-uuid">—</div>
+            </div>
+            <div class="form-group full">
+              <label>Título *</label>
+              <input type="text" id="ef-titulo" placeholder="Título do livro">
+            </div>
+            <div class="form-group">
+              <label>Autor</label>
+              <select id="ef-autor"><option value="">— Selecionar —</option></select>
+            </div>
+            <div class="form-group">
+              <label>Género</label>
+              <select id="ef-genero"><option value="">— Selecionar —</option></select>
+            </div>
+            <div class="form-group">
+              <label>Localização na estante</label>
+              <select id="ef-localizacao"><option value="">— Selecionar —</option></select>
+            </div>
+            <div class="form-group">
+              <label>Data de compra</label>
+              <input type="date" id="ef-compra">
+            </div>
+            <div class="form-group">
+              <label>Editora</label>
+              <select id="ef-editora"><option value="">— Selecionar —</option></select>
+            </div>
+            <div class="form-group">
+              <label>ISBN</label>
+              <div style="display:flex; gap:6px;">
+                <input type="text" id="ef-isbn" style="flex:1;" oninput="isbnTyped('ef-isbn')">
+                <button class="btn-scan" onclick="openScanner('edit')" title="Ler código de barras"><i class="ti ti-barcode"></i></button>
+              </div>
+              <div id="ef-isbn-lookup-msg" style="font-size:12px; margin-top:5px; display:none;"></div>
+            </div>
+            <div class="form-group">
+              <label>Estado</label>
+              <select id="ef-status"><option value="">— Selecionar —</option></select>
+            </div>
+            <div class="form-group full">
+              <label>Notas</label>
+              <textarea id="ef-notas"></textarea>
+            </div>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn-primary" onclick="saveEdit()"><i class="ti ti-device-floppy"></i> Guardar alterações</button>
+            <button class="btn-sm btn-danger" onclick="deleteFromEdit()"><i class="ti ti-trash"></i> Remover livro</button>
+          </div>
+          <p class="success-msg" id="edit-msg"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════ LEITURAS ════════════════ -->
+  <div class="section" id="sec-leituras" style="padding-top:1.5rem;">
+
+    <!-- Step 1: select book -->
+    <div id="leit-select-panel">
+      <p style="font-size:13px; color:#52796f; margin-bottom:1rem;">Selecione o livro para registar ou atualizar a leitura.</p>
+      <input type="search" id="leit-search" placeholder="Pesquisar livro..." oninput="renderLeituraList()" style="margin-bottom:1rem;">
+      <div id="leit-book-list"></div>
+    </div>
+
+    <!-- Step 2: date panels for selected book -->
+    <div id="leit-detail-panel" style="display:none;">
+      <button class="btn-sm" onclick="closeLeitDetail()" style="margin-bottom:1.25rem;"><i class="ti ti-arrow-left"></i> Voltar à lista</button>
+
+      <!-- book header -->
+      <div style="display:flex; gap:14px; align-items:flex-start; background:#fff; border:1px solid #eee; border-radius:12px; padding:1rem 1.25rem; margin-bottom:1.25rem;">
+        <div class="book-cover-thumb" id="leit-thumb"></div>
+        <div>
+          <div class="book-title" id="leit-title" style="font-size:16px;"></div>
+          <div class="book-author" id="leit-author"></div>
+          <div style="margin-top:8px;" id="leit-status-badge"></div>
+        </div>
+      </div>
+
+      <!-- two date panels side by side -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-bottom:1.25rem;">
+
+        <div style="background:#fff; border:1px solid #eee; border-radius:12px; padding:1.25rem;">
+          <div style="font-size:13px; font-weight:500; margin-bottom:12px; display:flex; align-items:center; gap:6px;">
+            <i class="ti ti-player-play" style="color:#0F6E56;"></i> Início da leitura
+          </div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label>Data de início</label>
+            <input type="date" id="leit-inicio" onchange="validateLeitDates()">
+          </div>
+          <p style="font-size:11px; color:#74c69d; line-height:1.5;">Ao preencher a data de início, o estado do livro passa automaticamente a <strong>A ler</strong>.</p>
+          <div id="leit-inicio-msg" style="font-size:12px; color:#A32D2D; margin-top:8px; display:none;"></div>
+        </div>
+
+        <div style="background:#fff; border:1px solid #eee; border-radius:12px; padding:1.25rem;">
+          <div style="font-size:13px; font-weight:500; margin-bottom:12px; display:flex; align-items:center; gap:6px;">
+            <i class="ti ti-player-stop" style="color:#3B6D11;"></i> Fim da leitura
+          </div>
+          <div class="form-group" style="margin-bottom:12px;">
+            <label>Data de fim</label>
+            <input type="date" id="leit-fim" onchange="validateLeitDates()">
+          </div>
+          <p style="font-size:11px; color:#74c69d; line-height:1.5;">Ao preencher a data de fim, o estado do livro passa automaticamente a <strong>Lido</strong>. A data de fim não pode ser anterior à data de início.</p>
+          <div id="leit-fim-msg" style="font-size:12px; color:#A32D2D; margin-top:8px; display:none;"></div>
+        </div>
+      </div>
+
+      <!-- extra fields -->
+      <div style="background:#fff; border:1px solid #eee; border-radius:12px; padding:1.25rem; margin-bottom:1.25rem;">
+        <div style="font-size:13px; font-weight:500; margin-bottom:12px;"><i class="ti ti-star"></i> Avaliação e observações</div>
+        <div class="form-grid" style="margin-bottom:0;">
+          <div class="form-group">
+            <label>Avaliação</label>
+            <select id="leit-avaliacao">
+              <option value="">Sem avaliação</option>
+              <option value="5">★★★★★ Excelente</option>
+              <option value="4">★★★★☆ Muito bom</option>
+              <option value="3">★★★☆☆ Bom</option>
+              <option value="2">★★☆☆☆ Regular</option>
+              <option value="1">★☆☆☆☆ Fraco</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Duração</label>
+            <div id="leit-duracao" style="font-size:14px; padding:8px 10px; color:#52796f;">—</div>
+          </div>
+          <div class="form-group full">
+            <label>Observações</label>
+            <textarea id="leit-comentario" placeholder="O que achei deste livro..."></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+        <button class="btn-primary" id="leit-save-btn" onclick="saveLeitura()"><i class="ti ti-device-floppy"></i> Guardar leitura</button>
+        <span id="leit-save-msg" style="font-size:13px; color:#0F6E56; display:none;"></span>
+      </div>
+
+      <!-- history -->
+      <div id="leit-history" style="margin-top:1.5rem;"></div>
+    </div>
+
+  </div>
+
+  <!-- ════════════════ TABELAS ════════════════ -->
+  <div class="section" id="sec-tabelas" style="padding-top:1.5rem;">
+    <p style="font-size:13px; color:#52796f; margin-bottom:1.25rem;">Gira aqui os valores disponíveis nos campos de seleção. O primeiro estado na lista será o estado padrão ao criar um livro.</p>
+    <div class="tables-grid">
+      <div class="table-panel">
+        <h3><i class="ti ti-user"></i> Autores</h3>
+        <div class="table-add-row">
+          <input type="text" id="new-autores" placeholder="Novo autor..." onkeydown="if(event.key==='Enter') addRef('autores','new-autores')">
+          <button class="btn-sm" onclick="addRef('autores','new-autores')"><i class="ti ti-plus"></i></button>
+        </div>
+        <ul class="ref-list" id="list-autores"></ul>
+      </div>
+      <div class="table-panel">
+        <h3><i class="ti ti-tag"></i> Géneros</h3>
+        <div class="table-add-row">
+          <input type="text" id="new-generos" placeholder="Novo género..." onkeydown="if(event.key==='Enter') addRef('generos','new-generos')">
+          <button class="btn-sm" onclick="addRef('generos','new-generos')"><i class="ti ti-plus"></i></button>
+        </div>
+        <ul class="ref-list" id="list-generos"></ul>
+      </div>
+      <div class="table-panel">
+        <h3><i class="ti ti-map-pin"></i> Localizações</h3>
+        <div class="table-add-row">
+          <input type="text" id="new-localizacoes" placeholder="Nova localização..." onkeydown="if(event.key==='Enter') addRef('localizacoes','new-localizacoes')">
+          <button class="btn-sm" onclick="addRef('localizacoes','new-localizacoes')"><i class="ti ti-plus"></i></button>
+        </div>
+        <ul class="ref-list" id="list-localizacoes"></ul>
+      </div>
+      <div class="table-panel">
+        <h3><i class="ti ti-building"></i> Editoras</h3>
+        <div class="table-add-row">
+          <input type="text" id="new-editoras" placeholder="Nova editora..." onkeydown="if(event.key==='Enter') addRef('editoras','new-editoras')">
+          <button class="btn-sm" onclick="addRef('editoras','new-editoras')"><i class="ti ti-plus"></i></button>
+        </div>
+        <ul class="ref-list" id="list-editoras"></ul>
+      </div>
+      <div class="table-panel" style="grid-column: 1 / -1;">
+        <h3><i class="ti ti-flag"></i> Estados</h3>
+        <p style="font-size:12px; color:#74c69d; margin-bottom:10px;">O primeiro estado da lista é aplicado automaticamente aos novos livros. Arraste para reordenar ou use os botões ↑↓.</p>
+        <div class="table-add-row">
+          <input type="text" id="new-estados" placeholder="Novo estado..." onkeydown="if(event.key==='Enter') addRef('estados','new-estados')">
+          <button class="btn-sm" onclick="addRef('estados','new-estados')"><i class="ti ti-plus"></i></button>
+        </div>
+        <ul class="ref-list" id="list-estados" style="max-height:none;"></ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════ IMPORT RESULT MODAL ════════════════ -->
+<div class="modal-bg" id="import-modal">
+  <div class="modal" style="max-width:480px;">
+    <div class="modal-title"><i class="ti ti-upload"></i> Resultado da importação</div>
+    <div id="import-result-body" style="font-size:14px; line-height:1.7;"></div>
+    <div class="modal-footer">
+      <button class="btn-primary" onclick="document.getElementById('import-modal').classList.remove('open')">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════ LEITOR DE CÓDIGO DE BARRAS ════════════════ -->
+<div class="detail-overlay" id="scanner-overlay">
+  <div style="background:#1a3d2b; border-radius:16px; width:100%; max-width:480px; overflow:hidden; position:relative;">
+    <div style="padding:1rem 1.25rem; display:flex; align-items:center; justify-content:space-between;">
+      <span style="color:#fff; font-weight:600; font-size:15px;"><i class="ti ti-barcode"></i> Ler código de barras ISBN</span>
+      <button onclick="closeScanner()" style="background:rgba(255,255,255,0.15); color:#fff; border:none; border-radius:50%; width:30px; height:30px; font-size:18px; cursor:pointer; display:flex; align-items:center; justify-content:center;">×</button>
+    </div>
+    <div style="position:relative; background:#000; width:100%; aspect-ratio:4/3;">
+      <video id="scanner-video" style="width:100%; height:100%; object-fit:cover;" playsinline autoplay muted></video>
+      <!-- aim overlay -->
+      <div style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none;">
+        <div style="width:70%; height:28%; border:2px solid #74c69d; border-radius:6px; box-shadow:0 0 0 2000px rgba(0,0,0,0.45);"></div>
+      </div>
+      <canvas id="scanner-canvas" style="display:none;"></canvas>
+    </div>
+    <div style="padding:1rem 1.25rem;">
+      <p id="scanner-status" style="color:#d8f3dc; font-size:13px; text-align:center; margin-bottom:10px;">A aguardar câmara...</p>
+      <div style="display:flex; gap:8px;">
+        <input type="text" id="scanner-manual" placeholder="Ou introduza o ISBN manualmente..." style="flex:1; font-size:13px; padding:8px 10px; border-radius:8px; border:1px solid #40916c; background:#0d2b1c; color:#d8f3dc;">
+        <button onclick="lookupManual()" style="background:#40916c; color:#fff; border:none; padding:8px 14px; border-radius:8px; font-size:13px; cursor:pointer; white-space:nowrap;"><i class="ti ti-search"></i> Pesquisar</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="detail-overlay" id="detail-overlay" onclick="closeBookDetail(event)">
+  <div class="detail-modal" id="detail-modal">
+    <div class="detail-modal-cover" id="dm-cover">
+      <div class="detail-modal-cover-overlay"></div>
+      <button class="detail-close" onclick="closeBookDetail()" title="Fechar">×</button>
+    </div>
+    <div class="detail-modal-body">
+      <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:6px;">
+        <div>
+          <div style="font-size:18px; font-weight:500;" id="dm-titulo"></div>
+          <div style="font-size:14px; color:#52796f; margin-top:3px;" id="dm-autor"></div>
+        </div>
+        <div id="dm-status" style="flex-shrink:0; margin-top:2px;"></div>
+      </div>
+      <div style="font-size:10px; color:#b7dfc4; font-family:monospace; margin-bottom:4px;" id="dm-uuid"></div>
+
+      <div class="detail-field-grid" id="dm-fields"></div>
+
+      <div id="dm-reading-block"></div>
+
+      <div class="detail-section-title">Histórico de versões</div>
+      <div id="dm-versions"></div>
+
+      <div style="display:flex; gap:8px; margin-top:1.25rem; flex-wrap:wrap;">
+        <button class="btn-sm btn-edit" onclick="dmGoEdit()"><i class="ti ti-edit"></i> Editar</button>
+        <button class="btn-sm btn-success" onclick="dmGoLeitura()"><i class="ti ti-book-open"></i> Registar leitura</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── UUID generator ─────────────────────────────────────────────────────
+function uuidv4() {
+  return ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c =>
+    (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+}
+
+// ── Default refs ───────────────────────────────────────────────────────
+const DEFAULT_REFS = {
+  autores: [], generos: [], localizacoes: [], editoras: [],
+  estados: ['Não lido', 'A ler', 'Lido', 'Abandonado', 'Requisitado']
+};
+
+// ── State ──────────────────────────────────────────────────────────────
+let books = JSON.parse(localStorage.getItem('bib_books') || '[]');
+let refs  = JSON.parse(localStorage.getItem('bib_refs')  || JSON.stringify(DEFAULT_REFS));
+if (!refs.estados) refs.estados = DEFAULT_REFS.estados;
+
+let editingBookId      = null;
+let pendingCoverAdd    = null;
+let pendingCoverEdit   = null;
+
+function saveBooks() { localStorage.setItem('bib_books', JSON.stringify(books)); }
+function saveRefs()  { localStorage.setItem('bib_refs',  JSON.stringify(refs)); }
+
+function defaultStatus() { return refs.estados[0] || 'Não lido'; }
+
+// ── Tabs ───────────────────────────────────────────────────────────────
+function showTab(t) {
+  document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + t).classList.add('active');
+  document.getElementById('sec-' + t).classList.add('active');
+  if (t === 'biblioteca') { updateFilters(); renderBooks(); renderStats(); }
+  if (t === 'leituras')   { closeLeitDetail(); renderLeituraList(); }
+  if (t === 'livro')      { populateSelects(); generateAddUUID(); renderEditList(); }
+  if (t === 'tabelas')    renderRefLists();
+}
+
+function showSubTab(s) {
+  document.querySelectorAll('.subtab').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.subsection').forEach(el => el.classList.remove('active'));
+  document.getElementById('subtab-' + s).classList.add('active');
+  document.getElementById('subsec-' + s).classList.add('active');
+  if (s === 'editar') renderEditList();
+}
+
+// ── Reference tables ───────────────────────────────────────────────────
+function addRef(key, inputId) {
+  const inp = document.getElementById(inputId);
+  const val = inp.value.trim();
+  if (!val || refs[key].includes(val)) { inp.value = ''; return; }
+  refs[key].push(val);
+  if (key !== 'estados') refs[key].sort((a,b) => a.localeCompare(b));
+  saveRefs(); inp.value = '';
+  renderRefList(key);
+  populateSelects();
+  updateFilters();
+}
+
+function delRef(key, idx) {
+  refs[key].splice(idx, 1);
+  saveRefs();
+  renderRefList(key);
+  populateSelects();
+  updateFilters();
+}
+
+function moveRef(key, idx, dir) {
+  const arr = refs[key];
+  const ni = idx + dir;
+  if (ni < 0 || ni >= arr.length) return;
+  [arr[idx], arr[ni]] = [arr[ni], arr[idx]];
+  saveRefs(); renderRefList(key); populateSelects(); updateFilters();
+}
+
+function renderRefList(key) {
+  const ul = document.getElementById('list-' + key);
+  if (!ul) return;
+  if (!refs[key].length) {
+    ul.innerHTML = '<li style="color:#74c69d; font-size:12px; padding:6px 0;">Sem registos</li>';
+    return;
+  }
+  ul.innerHTML = refs[key].map((v, i) => {
+    const isEstados = key === 'estados';
+    const arrows = isEstados
+      ? `<span style="display:flex; gap:2px;">
+           <button class="del-btn" style="font-size:12px;" onclick="moveRef('estados',${i},-1)" title="Mover para cima">↑</button>
+           <button class="del-btn" style="font-size:12px;" onclick="moveRef('estados',${i},1)"  title="Mover para baixo">↓</button>
+         </span>`
+      : '';
+    const defaultTag = (isEstados && i === 0) ? '<span class="default-badge">padrão</span>' : '';
+    return `<li>
+      <span>${v}${defaultTag}</span>
+      <span style="display:flex; align-items:center; gap:4px;">
+        ${arrows}
+        <button class="del-btn" onclick="delRef('${key}',${i})">×</button>
+      </span>
+    </li>`;
+  }).join('');
+}
+
+function renderRefLists() { Object.keys(refs).forEach(renderRefList); }
+
+function populateSelects() {
+  const map = [
+    ['autores','f-autor','ef-autor'],
+    ['generos','f-genero','ef-genero'],
+    ['localizacoes','f-localizacao','ef-localizacao'],
+    ['editoras','f-editora','ef-editora'],
+    ['estados','f-status','ef-status'],
+  ];
+  map.forEach(([key, addId, editId]) => {
+    [addId, editId].forEach(selId => {
+      const sel = document.getElementById(selId);
+      if (!sel) return;
+      const cur = sel.value;
+      sel.innerHTML = '<option value="">— Selecionar —</option>';
+      refs[key].forEach(v => {
+        const o = document.createElement('option');
+        o.value = v; o.textContent = v;
+        if (v === cur) o.selected = true;
+        sel.appendChild(o);
+      });
+    });
+  });
+}
+
+// ── Cover ──────────────────────────────────────────────────────────────
+function handleCoverUpload(e, mode) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const data = ev.target.result;
+    if (mode === 'add') pendingCoverAdd = data;
+    else pendingCoverEdit = data;
+    document.getElementById('cover-img-' + mode).src = data;
+    document.getElementById('cover-ph-' + mode).style.display   = 'none';
+    document.getElementById('cover-prev-' + mode).style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeCover(e, mode) {
+  e && e.stopPropagation();
+  if (mode === 'add') pendingCoverAdd = null;
+  else pendingCoverEdit = null;
+  document.getElementById('ef-capa') && (document.getElementById('ef-capa').value = '');
+  document.getElementById('f-capa')  && (document.getElementById('f-capa').value  = '');
+  document.getElementById('cover-img-' + mode).src = '';
+  document.getElementById('cover-prev-' + mode).style.display = 'none';
+  document.getElementById('cover-ph-' + mode).style.display   = 'block';
+}
+
+// ── Generate UUID for add form ─────────────────────────────────────────
+function generateAddUUID() {
+  document.getElementById('add-uuid').textContent = uuidv4();
+}
+
+// ── Active books (ativo === 1) ─────────────────────────────────────────
+function activeBooks() { return books.filter(b => b.ativo === 1); }
+
+// ── Create new history record from base fields ─────────────────────────
+function newRecord(base, overrides) {
+  const now = new Date().toISOString();
+  // mark all previous records for this uuid as inactive
+  books.forEach(b => { if (b.uuid === base.uuid) b.ativo = 0; });
+  const rec = Object.assign({}, base, overrides, {
+    registo_id: uuidv4(),
+    ativo: 1,
+    atualizado: now
+  });
+  books.push(rec);
+  return rec;
+}
+
+// ── Add book ───────────────────────────────────────────────────────────
+function addBook() {
+  const titulo = document.getElementById('f-titulo').value.trim();
+  if (!titulo) { alert('O título é obrigatório.'); return; }
+  const uuid = document.getElementById('add-uuid').textContent;
+  const now  = new Date().toISOString();
+  const book = {
+    uuid,
+    registo_id:  uuidv4(),
+    ativo:       1,
+    titulo,
+    autor:       document.getElementById('f-autor').value,
+    genero:      document.getElementById('f-genero').value,
+    localizacao: document.getElementById('f-localizacao').value,
+    compra:      document.getElementById('f-compra').value,
+    editora:     document.getElementById('f-editora').value,
+    isbn:        document.getElementById('f-isbn').value.trim(),
+    status:      document.getElementById('f-status').value || defaultStatus(),
+    notas:       document.getElementById('f-notas').value.trim(),
+    capa:        pendingCoverAdd || null,
+    data_inicio: '',
+    data_fim:    '',
+    leituras:    [],
+    criado:      now,
+    atualizado:  now
+  };
+  books.push(book);
+  saveBooks();
+  ['f-titulo','f-compra','f-isbn','f-notas'].forEach(id => { document.getElementById(id).value = ''; });
+  ['f-autor','f-genero','f-localizacao','f-editora','f-status'].forEach(id => { document.getElementById(id).value = ''; });
+  removeCover(null, 'add');
+  generateAddUUID();
+  const msg = document.getElementById('add-msg');
+  msg.textContent = '✓ "' + titulo + '" adicionado! UUID: ' + uuid.substring(0,8) + '...';
+  msg.style.display = 'block';
+  setTimeout(() => { msg.style.display = 'none'; }, 4000);
+}
+
+// ── Edit list ──────────────────────────────────────────────────────────
+function renderEditList() {
+  const q = (document.getElementById('edit-search').value || '').toLowerCase();
+  const wrapper = document.getElementById('edit-form-wrapper');
+  if (editingBookId) return;
+  wrapper.style.display = 'none';
+  const filtered = activeBooks().filter(b =>
+    !q || b.titulo.toLowerCase().includes(q) || (b.autor||'').toLowerCase().includes(q)
+  );
+  const el = document.getElementById('edit-list');
+  if (!filtered.length) {
+    el.innerHTML = `<div class="empty-state"><i class="ti ti-books"></i>${activeBooks().length ? 'Nenhum livro encontrado.' : 'Sem livros na biblioteca.'}</div>`;
+    return;
+  }
+  el.innerHTML = filtered.map(b => {
+    const thumb = b.capa ? `<img src="${b.capa}" alt="Capa">` : `<i class="ti ti-book"></i>`;
+    const versions = books.filter(x => x.uuid === b.uuid).length;
+    return `<div class="edit-book-row" onclick="openEditForm('${b.uuid}')">
+      <div class="ecover">${thumb}</div>
+      <div class="einfo">
+        <div class="etitle">${b.titulo}</div>
+        <div class="emeta">${[b.autor, b.status].filter(Boolean).join(' · ')} ${versions > 1 ? `<span style="background:#d8f3dc;color:#1a3d2b;font-size:10px;padding:1px 6px;border-radius:4px;margin-left:4px;">${versions} versões</span>` : ''}</div>
+        <div class="emeta" style="font-family:monospace; font-size:10px; color:#b7dfc4;">${b.uuid}</div>
+      </div>
+      <i class="ti ti-chevron-right" style="color:#b7dfc4; font-size:16px;"></i>
+    </div>`;
+  }).join('');
+  setTimeout(applyIosTouchFix, 50);
+}
+
+function openEditForm(uuid) {
+  const b = activeBooks().find(x => x.uuid === uuid);
+  if (!b) return;
+  editingBookId = uuid;
+  document.getElementById('edit-list').style.display = 'none';
+  document.getElementById('edit-search').style.display = 'none';
+  document.getElementById('edit-form-wrapper').style.display = 'block';
+  document.getElementById('edit-form-title').textContent = b.titulo;
+  document.getElementById('ef-uuid').textContent = b.uuid;
+  document.getElementById('ef-titulo').value = b.titulo;
+  document.getElementById('ef-compra').value = b.compra || '';
+  document.getElementById('ef-isbn').value   = b.isbn   || '';
+  document.getElementById('ef-notas').value  = b.notas  || '';
+  populateSelects();
+  ['ef-autor','ef-genero','ef-localizacao','ef-editora','ef-status'].forEach(id => {
+    const field = id.replace('ef-', '');
+    document.getElementById(id).value = b[field] || '';
+  });
+  // cover
+  pendingCoverEdit = b.capa || null;
+  if (b.capa) {
+    document.getElementById('cover-img-edit').src = b.capa;
+    document.getElementById('cover-ph-edit').style.display   = 'none';
+    document.getElementById('cover-prev-edit').style.display = 'block';
+  } else {
+    document.getElementById('cover-ph-edit').style.display   = 'block';
+    document.getElementById('cover-prev-edit').style.display = 'none';
+  }
+}
+
+function closeEditForm() {
+  editingBookId = null;
+  pendingCoverEdit = null;
+  document.getElementById('edit-list').style.display = 'block';
+  document.getElementById('edit-search').style.display = 'block';
+  document.getElementById('edit-form-wrapper').style.display = 'none';
+  renderEditList();
+}
+
+function saveEdit() {
+  const b = activeBooks().find(x => x.uuid === editingBookId);
+  if (!b) return;
+  const titulo = document.getElementById('ef-titulo').value.trim();
+  if (!titulo) { alert('O título é obrigatório.'); return; }
+  // create new history record; old one becomes ativo:0
+  newRecord(b, {
+    titulo,
+    autor:       document.getElementById('ef-autor').value,
+    genero:      document.getElementById('ef-genero').value,
+    localizacao: document.getElementById('ef-localizacao').value,
+    compra:      document.getElementById('ef-compra').value,
+    editora:     document.getElementById('ef-editora').value,
+    isbn:        document.getElementById('ef-isbn').value.trim(),
+    status:      document.getElementById('ef-status').value || b.status,
+    notas:       document.getElementById('ef-notas').value.trim(),
+    capa:        pendingCoverEdit !== undefined ? pendingCoverEdit : b.capa,
+  });
+  saveBooks();
+  document.getElementById('edit-form-title').textContent = titulo;
+  const versions = books.filter(x => x.uuid === editingBookId).length;
+  const msg = document.getElementById('edit-msg');
+  msg.textContent = `✓ Alterações guardadas. Versão ${versions} criada.`;
+  msg.style.display = 'block';
+  setTimeout(() => { msg.style.display = 'none'; }, 3500);
+}
+
+function deleteFromEdit() {
+  const b = activeBooks().find(x => x.uuid === editingBookId);
+  if (!b || !confirm('Remover "' + b.titulo + '" e todo o seu histórico?')) return;
+  books = books.filter(x => x.uuid !== editingBookId);
+  saveBooks();
+  closeEditForm();
+}
+
+// ── Delete from library view ───────────────────────────────────────────
+function deleteBook(uuid) {
+  const b = activeBooks().find(x => x.uuid === uuid);
+  if (!b || !confirm('Remover "' + b.titulo + '" e todo o seu histórico?')) return;
+  books = books.filter(x => x.uuid !== uuid);
+  saveBooks(); updateFilters(); renderBooks(); renderStats();
+}
+
+// ── Leituras — book list ───────────────────────────────────────────────
+let leitSelectedUUID = null;
+
+function renderLeituraList() {
+  const q = (document.getElementById('leit-search').value || '').toLowerCase();
+  const filtered = activeBooks().filter(b =>
+    !q || b.titulo.toLowerCase().includes(q) || (b.autor||'').toLowerCase().includes(q)
+  );
+  const el = document.getElementById('leit-book-list');
+  if (!filtered.length) {
+    el.innerHTML = `<div class="empty-state"><i class="ti ti-books"></i>${activeBooks().length ? 'Nenhum livro encontrado.' : 'Sem livros na biblioteca.'}</div>`;
+    return;
+  }
+  el.innerHTML = filtered.map(b => {
+    const thumb = b.capa ? `<img src="${b.capa}" alt="Capa">` : `<i class="ti ti-book"></i>`;
+    const dateInfo = b.data_inicio
+      ? `<span style="color:#0F6E56;"><i class="ti ti-player-play" style="font-size:11px"></i> ${fmtDate(b.data_inicio)}</span>`
+        + (b.data_fim ? ` <span style="color:#52796f;">→ <i class="ti ti-player-stop" style="font-size:11px"></i> ${fmtDate(b.data_fim)}</span>` : '')
+      : `<span style="color:#74c69d;">Sem leitura registada</span>`;
+    return `<div class="edit-book-row" onclick="openLeitDetail('${b.uuid}')">
+      <div class="ecover">${thumb}</div>
+      <div class="einfo">
+        <div class="etitle">${b.titulo}</div>
+        <div class="emeta">${b.autor || ''} ${b.autor && b.status ? '·' : ''} ${statusBadge(b.status)}</div>
+        <div class="emeta" style="margin-top:4px;">${dateInfo}</div>
+      </div>
+      <i class="ti ti-chevron-right" style="color:#b7dfc4; font-size:16px;"></i>
+    </div>`;
+  }).join('');
+  setTimeout(applyIosTouchFix, 50);
+}
+
+function openLeitDetail(uuid) {
+  leitSelectedUUID = uuid;
+  const b = activeBooks().find(x => x.uuid === uuid);
+  if (!b) return;
+
+  // header
+  const thumb = document.getElementById('leit-thumb');
+  thumb.innerHTML = b.capa ? `<img src="${b.capa}" alt="Capa">` : `<i class="ti ti-book"></i>`;
+  document.getElementById('leit-title').textContent  = b.titulo;
+  document.getElementById('leit-author').textContent = b.autor || '';
+  document.getElementById('leit-status-badge').innerHTML = statusBadge(b.status);
+
+  // fill dates from active record
+  const last = b.leituras && b.leituras.length ? b.leituras[b.leituras.length-1] : null;
+  document.getElementById('leit-inicio').value     = b.data_inicio    || '';
+  document.getElementById('leit-fim').value        = b.data_fim       || '';
+  document.getElementById('leit-avaliacao').value  = last ? (last.avaliacao  || '') : '';
+  document.getElementById('leit-comentario').value = last ? (last.comentario || '') : '';
+
+  // clear messages
+  document.getElementById('leit-inicio-msg').style.display = 'none';
+  document.getElementById('leit-fim-msg').style.display    = 'none';
+  document.getElementById('leit-save-msg').style.display   = 'none';
+  validateLeitDates();
+
+  // history
+  renderLeitHistory(b);
+
+  document.getElementById('leit-select-panel').style.display = 'none';
+  document.getElementById('leit-detail-panel').style.display = 'block';
+}
+
+function closeLeitDetail() {
+  leitSelectedUUID = null;
+  document.getElementById('leit-select-panel').style.display = 'block';
+  document.getElementById('leit-detail-panel').style.display = 'none';
+  renderLeituraList();
+}
+
+function validateLeitDates() {
+  const inicio = document.getElementById('leit-inicio').value;
+  const fim    = document.getElementById('leit-fim').value;
+  const fimMsg = document.getElementById('leit-fim-msg');
+  const dur    = document.getElementById('leit-duracao');
+
+  fimMsg.style.display = 'none';
+
+  if (inicio && fim) {
+    if (fim < inicio) {
+      fimMsg.textContent = 'A data de fim não pode ser anterior à data de início.';
+      fimMsg.style.display = 'block';
+      document.getElementById('leit-save-btn').disabled = true;
+      dur.textContent = '—';
+      return false;
+    }
+    const dias = daysBetween(inicio, fim);
+    dur.textContent = dias === 0 ? 'Lido no mesmo dia' : `${dias} dia${dias !== 1 ? 's' : ''}`;
+  } else {
+    dur.textContent = '—';
+  }
+  document.getElementById('leit-save-btn').disabled = false;
+  return true;
+}
+
+function saveLeitura() {
+  if (!validateLeitDates()) return;
+  const b = activeBooks().find(x => x.uuid === leitSelectedUUID);
+  if (!b) return;
+  const inicio     = document.getElementById('leit-inicio').value;
+  const fim        = document.getElementById('leit-fim').value;
+  const avaliacao  = document.getElementById('leit-avaliacao').value;
+  const comentario = document.getElementById('leit-comentario').value.trim();
+
+  // build updated leituras array (update last entry or push new)
+  const leituras = JSON.parse(JSON.stringify(b.leituras || []));
+  const entry = { inicio, fim, avaliacao, comentario, registado: new Date().toISOString() };
+  if (leituras.length) leituras[leituras.length - 1] = entry;
+  else leituras.push(entry);
+
+  // determine new status
+  let newStatus = b.status;
+  if (inicio && fim) {
+    const lido = refs.estados.find(e => /^lido$/i.test(e.trim())) || refs.estados.find(e => /lido/i.test(e) && !/não|nao/i.test(e));
+    if (lido) newStatus = lido;
+  } else if (inicio && !fim) {
+    const aLer = refs.estados.find(e => /^a ler$/i.test(e.trim())) || refs.estados.find(e => /ler/i.test(e));
+    if (aLer) newStatus = aLer;
+  }
+
+  // create new history record carrying all book fields + updated leitura data
+  newRecord(b, {
+    status:      newStatus,
+    data_inicio: inicio,
+    data_fim:    fim,
+    leituras
+  });
+  saveBooks();
+
+  // refresh badge in detail header
+  document.getElementById('leit-status-badge').innerHTML = statusBadge(newStatus);
+  const newB = activeBooks().find(x => x.uuid === leitSelectedUUID);
+  renderLeitHistory(newB);
+  renderStats();
+
+  const msg = document.getElementById('leit-save-msg');
+  msg.textContent = '✓ Leitura guardada! Novo registo de histórico criado.';
+  msg.style.display = 'inline';
+  setTimeout(() => { msg.style.display = 'none'; }, 3500);
+}
+
+function renderLeitHistory(b) {
+  const el = document.getElementById('leit-history');
+  if (!b.leituras || !b.leituras.length) { el.innerHTML = ''; return; }
+  el.innerHTML = `<p style="font-size:12px; color:#74c69d; font-weight:500; margin-bottom:10px; text-transform:uppercase; letter-spacing:0.05em;">Histórico de leituras</p>`
+    + b.leituras.map((l, i) => {
+        const dias = daysBetween(l.inicio, l.fim);
+        return `<div style="background:#f0f7f2; border:1px solid #b7dfc4; border-radius:8px; padding:10px 14px; margin-bottom:8px; font-size:13px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+            <span style="font-weight:500; color:#52796f;">Leitura ${i+1}</span>
+            ${l.avaliacao ? `<span style="color:#BA7517;">${stars(l.avaliacao)}</span>` : ''}
+          </div>
+          <div style="display:flex; gap:14px; flex-wrap:wrap; color:#2d6a4f;">
+            ${l.inicio ? `<span><i class="ti ti-player-play" style="font-size:11px"></i> ${fmtDate(l.inicio)}</span>` : ''}
+            ${l.fim    ? `<span><i class="ti ti-player-stop" style="font-size:11px"></i> ${fmtDate(l.fim)}</span>` : '<span style="color:#0F6E56;">Em progresso</span>'}
+            ${dias !== null ? `<span><i class="ti ti-clock" style="font-size:11px"></i> ${dias} dias</span>` : ''}
+          </div>
+          ${l.comentario ? `<p style="margin-top:6px; color:#52796f; font-style:italic;">"${l.comentario}"</p>` : ''}
+        </div>`;
+      }).join('');
+}
+
+// ── Export CSV ─────────────────────────────────────────────────────────
+function exportCSV() {
+  const cols = ['UUID','Registo ID','Ativo','Título','Autor','Género','Editora','ISBN','Localização','Data de Compra','Estado','Notas','Data Início Leitura','Data Fim Leitura','Dias de Leitura','Avaliação','Observações','Criado em','Atualizado em'];
+  const rows = [cols];
+  // export all records (active + history) sorted by uuid then atualizado
+  const sorted = [...books].sort((a,b) => (b.atualizado||b.criado||'').localeCompare(a.atualizado||a.criado||''));
+  sorted.forEach(b => {
+    const last = b.leituras && b.leituras.length ? b.leituras[b.leituras.length-1] : {};
+    const dias = b.data_inicio && b.data_fim ? daysBetween(b.data_inicio, b.data_fim) : '';
+    rows.push([
+      b.uuid, b.registo_id || '', b.ativo !== undefined ? b.ativo : 1,
+      b.titulo, b.autor, b.genero, b.editora, b.isbn, b.localizacao,
+      fmtDate(b.compra), b.status, b.notas,
+      fmtDate(b.data_inicio), fmtDate(b.data_fim), dias,
+      last.avaliacao ? '★'.repeat(parseInt(last.avaliacao)) : '',
+      last.comentario || '',
+      b.criado ? b.criado.split('T')[0] : '',
+      b.atualizado ? b.atualizado.split('T')[0] : ''
+    ].map(v => '"' + String(v||'').replace(/"/g,'""') + '"'));
+  });
+  const csv = '\uFEFF' + rows.map(r => r.join(';')).join('\n');
+  // Encode to base64 safely handling Unicode/Portuguese characters
+  const bytes = new TextEncoder().encode(csv);
+  let binary = '';
+  bytes.forEach(b => binary += String.fromCharCode(b));
+  const b64 = btoa(binary);
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8;base64,' + b64;
+  a.download = 'biblioteca.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────
+function statusBadge(s) {
+  if (!s) return '';
+  const sl = (s||'').toLowerCase();
+  let cls = 'badge-custom';
+  if (sl.includes('não') || sl.includes('nao') || sl.includes('por ler')) cls = 'badge-unread';
+  else if (sl.includes('a ler') || sl.includes('ler') || sl.includes('progresso')) cls = 'badge-reading';
+  else if (sl === 'lido' || sl.includes('conclu')) cls = 'badge-done';
+  return `<span class="badge ${cls}">${s}</span>`;
+}
+function stars(n) { return n ? '★'.repeat(parseInt(n))+'☆'.repeat(5-parseInt(n)) : ''; }
+function fmtDate(d) { if (!d) return ''; const [y,m,day]=d.split('-'); return day+'/'+m+'/'+y; }
+function daysBetween(a,b) { if (!a||!b) return null; return Math.round((new Date(b)-new Date(a))/86400000); }
+
+// ── Filters ────────────────────────────────────────────────────────────
+function updateFilters() {
+  const ss = document.getElementById('filter-status');
+  const sc = ss.value;
+  ss.innerHTML = '<option value="">Todos os estados</option>';
+  refs.estados.forEach(v => { ss.innerHTML += `<option value="${v}"${sc===v?' selected':''}>${v}</option>`; });
+  const locs = [...new Set(activeBooks().map(b=>b.localizacao).filter(Boolean))].sort();
+  const ls = document.getElementById('filter-loc');
+  const lc = ls.value;
+  ls.innerHTML = '<option value="">Todas as localizações</option>';
+  locs.forEach(l => { ls.innerHTML += `<option value="${l}"${lc===l?' selected':''}>${l}</option>`; });
+}
+
+// ── Render stats ───────────────────────────────────────────────────────
+function renderStats() {
+  const ab = activeBooks();
+  const total    = ab.length;
+  const mainLido  = ab.filter(b => (b.status||'').toLowerCase() === 'lido' || (b.status||'').toLowerCase().includes('conclu')).length;
+  const mainAler  = ab.filter(b => (b.status||'').toLowerCase().includes('a ler')).length;
+  const mainNLido = ab.filter(b => (b.status||'').toLowerCase().includes('não') || (b.status||'').toLowerCase().includes('nao') || (b.status||'').toLowerCase().includes('por ler')).length;
+  document.getElementById('stats-row').innerHTML = `
+    <div class="stat-card"><div class="stat-label">Total</div><div class="stat-value">${total}</div></div>
+    <div class="stat-card"><div class="stat-label">Lidos</div><div class="stat-value">${mainLido}</div></div>
+    <div class="stat-card"><div class="stat-label">A ler</div><div class="stat-value">${mainAler}</div></div>
+    <div class="stat-card"><div class="stat-label">Por ler</div><div class="stat-value">${mainNLido}</div></div>
+  `;
+}
+
+// ── Render books ───────────────────────────────────────────────────────
+function renderBooks() {
+  const q  = (document.getElementById('search').value||'').toLowerCase();
+  const fs = document.getElementById('filter-status').value;
+  const fl = document.getElementById('filter-loc').value;
+  const filtered = activeBooks().filter(b => {
+    if (q && !b.titulo.toLowerCase().includes(q) && !(b.autor||'').toLowerCase().includes(q)) return false;
+    if (fs && b.status !== fs) return false;
+    if (fl && b.localizacao !== fl) return false;
+    return true;
+  });
+  const list = document.getElementById('book-list');
+  if (!filtered.length) {
+    list.innerHTML = `<div class="empty-state"><i class="ti ti-books"></i>${activeBooks().length?'Nenhum livro encontrado com estes filtros.':'A sua biblioteca está vazia.<br>Adicione o primeiro livro no separador Livro.'}</div>`;
+    return;
+  }
+  list.innerHTML = filtered.map(b => {
+    const versions = books.filter(x => x.uuid === b.uuid).length;
+    const thumb = b.capa ? `<img src="${b.capa}" alt="Capa">` : `<i class="ti ti-book"></i>`;
+    const dias = daysBetween(b.data_inicio, b.data_fim);
+    const last = b.leituras && b.leituras.length ? b.leituras[b.leituras.length-1] : null;
+    return `<div class="book-card">
+      <div class="book-cover-thumb clickable" onclick="openBookDetail('${b.uuid}')" title="Ver ficha">${thumb}</div>
+      <div class="book-body">
+        <div class="book-header">
+          <div>
+            <div class="book-title">${b.titulo}</div>
+            ${b.autor ? `<div class="book-author">${b.autor}</div>` : ''}
+            <div class="book-uuid">${b.uuid}${versions > 1 ? ` <span style="background:#d8f3dc;color:#1a3d2b;font-size:10px;padding:1px 5px;border-radius:4px;margin-left:4px;">${versions} versões</span>` : ''}</div>
+          </div>
+          <div class="book-actions">
+            <button class="btn-sm btn-success" onclick="goLeitura('${b.uuid}')"><i class="ti ti-book-open"></i> Leitura</button>
+            <button class="btn-sm btn-edit" onclick="goEdit('${b.uuid}')"><i class="ti ti-edit"></i></button>
+            <button class="btn-sm btn-danger" onclick="deleteBook('${b.uuid}')"><i class="ti ti-trash"></i></button>
+          </div>
+        </div>
+        <div class="book-meta">
+          ${statusBadge(b.status)}
+          ${b.localizacao ? `<span class="badge badge-loc"><i class="ti ti-map-pin" style="font-size:11px"></i> ${b.localizacao}</span>` : ''}
+          ${b.compra      ? `<span class="badge badge-date"><i class="ti ti-calendar" style="font-size:11px"></i> ${fmtDate(b.compra)}</span>` : ''}
+          ${b.genero      ? `<span class="badge badge-date">${b.genero}</span>` : ''}
+          ${b.editora     ? `<span class="badge badge-date">${b.editora}</span>` : ''}
+        </div>
+        ${(b.data_inicio || b.data_fim) ? `<div class="reading-info">
+          ${b.data_inicio ? `<span><i class="ti ti-player-play" style="font-size:11px"></i> Início: ${fmtDate(b.data_inicio)}</span>` : ''}
+          ${b.data_fim    ? `<span><i class="ti ti-player-stop" style="font-size:11px"></i> Fim: ${fmtDate(b.data_fim)}</span>` : '<span style="color:#0F6E56; font-size:12px;">Em leitura...</span>'}
+          ${dias !== null ? `<span><i class="ti ti-clock" style="font-size:11px"></i> ${dias} dias</span>` : ''}
+          ${last && last.avaliacao ? `<span style="color:#BA7517;">${stars(last.avaliacao)}</span>` : ''}
+        </div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+  setTimeout(applyIosTouchFix, 50);
+}
+
+function goEdit(uuid) {
+  showTab('livro');
+  showSubTab('editar');
+  openEditForm(uuid);
+}
+
+function goLeitura(uuid) {
+  showTab('leituras');
+  openLeitDetail(uuid);
+}
+
+// ── Book detail (consulta) ─────────────────────────────────────────────
+let detailUUID = null;
+
+function openBookDetail(uuid) {
+  detailUUID = uuid;
+  const b = activeBooks().find(x => x.uuid === uuid);
+  if (!b) return;
+
+  // cover
+  const cover = document.getElementById('dm-cover');
+  // remove any previous img/icon (keep overlay and close btn)
+  cover.querySelectorAll('img, i.ti').forEach(el => el.remove());
+  if (b.capa) {
+    const img = document.createElement('img');
+    img.src = b.capa; img.alt = 'Capa';
+    cover.insertBefore(img, cover.firstChild);
+  } else {
+    const ic = document.createElement('i');
+    ic.className = 'ti ti-book';
+    cover.insertBefore(ic, cover.firstChild);
+  }
+
+  document.getElementById('dm-titulo').textContent = b.titulo;
+  document.getElementById('dm-autor').textContent  = b.autor || '';
+  document.getElementById('dm-status').innerHTML   = statusBadge(b.status);
+  document.getElementById('dm-uuid').textContent   = 'UUID: ' + b.uuid;
+
+  // fields grid
+  const fields = [
+    ['Género',      b.genero],
+    ['Editora',     b.editora],
+    ['ISBN',        b.isbn],
+    ['Localização', b.localizacao],
+    ['Data de compra', fmtDate(b.compra)],
+    ['Notas',       b.notas],
+  ].filter(([,v]) => v);
+  document.getElementById('dm-fields').innerHTML = fields.map(([l,v]) =>
+    `<div class="detail-field"><div class="dlabel">${l}</div><div class="dval">${v}</div></div>`
+  ).join('');
+
+  // reading block
+  const last = b.leituras && b.leituras.length ? b.leituras[b.leituras.length-1] : null;
+  const dias = daysBetween(b.data_inicio, b.data_fim);
+  document.getElementById('dm-reading-block').innerHTML = (b.data_inicio || b.data_fim) ? `
+    <div class="detail-section-title" style="margin-top:0.75rem;">Leitura</div>
+    <div style="display:flex; gap:18px; flex-wrap:wrap; font-size:13px; color:#555;">
+      ${b.data_inicio ? `<span><i class="ti ti-player-play" style="font-size:11px;color:#0F6E56;"></i> Início: <strong>${fmtDate(b.data_inicio)}</strong></span>` : ''}
+      ${b.data_fim    ? `<span><i class="ti ti-player-stop" style="font-size:11px;color:#3B6D11;"></i> Fim: <strong>${fmtDate(b.data_fim)}</strong></span>` : '<span style="color:#0F6E56;">Em leitura...</span>'}
+      ${dias !== null ? `<span><i class="ti ti-clock" style="font-size:11px;"></i> ${dias} dias</span>` : ''}
+      ${last && last.avaliacao ? `<span style="color:#BA7517;">${stars(last.avaliacao)}</span>` : ''}
+    </div>
+    ${last && last.comentario ? `<p style="margin-top:8px; font-size:13px; color:#52796f; font-style:italic;">"${last.comentario}"</p>` : ''}
+  ` : '';
+
+  // version history
+  const allVersions = [...books.filter(x => x.uuid === uuid)]
+    .sort((a,b) => (a.atualizado||a.criado||'').localeCompare(b.atualizado||b.criado||''));
+  document.getElementById('dm-versions').innerHTML = allVersions.length ? allVersions.map((v, i) => {
+    const isActive = v.ativo === 1;
+    const ts = v.atualizado || v.criado || '';
+    const tsLabel = ts ? ts.replace('T',' ').substring(0,16) : '—';
+    return `<div class="version-row ${isActive ? 'active-ver' : ''}">
+      <div class="ver-header">
+        <span style="font-weight:500; color:#2d6a4f;">Versão ${i+1}</span>
+        <span class="ver-badge ${isActive ? 'act' : 'hist'}">${isActive ? 'Ativo' : 'Histórico'}</span>
+      </div>
+      <div style="font-size:10px; font-family:monospace; color:#b7dfc4; margin-bottom:6px;">${v.registo_id || '—'}</div>
+      <div class="ver-fields">
+        ${v.titulo      ? `<span><b>Título:</b> ${v.titulo}</span>` : ''}
+        ${v.autor       ? `<span><b>Autor:</b> ${v.autor}</span>` : ''}
+        ${v.status      ? `<span><b>Estado:</b> ${v.status}</span>` : ''}
+        ${v.localizacao ? `<span><b>Local:</b> ${v.localizacao}</span>` : ''}
+        ${v.data_inicio ? `<span><b>Início:</b> ${fmtDate(v.data_inicio)}</span>` : ''}
+        ${v.data_fim    ? `<span><b>Fim:</b> ${fmtDate(v.data_fim)}</span>` : ''}
+        <span style="color:#74c69d;">${tsLabel}</span>
+      </div>
+    </div>`;
+  }).join('') : '<p style="font-size:13px; color:#74c69d;">Sem histórico de versões.</p>';
+
+  document.getElementById('detail-overlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeBookDetail(e) {
+  if (e && e.target !== document.getElementById('detail-overlay')) return;
+  document.getElementById('detail-overlay').classList.remove('open');
+  document.body.style.overflow = '';
+  detailUUID = null;
+}
+
+function dmGoEdit() {
+  document.getElementById('detail-overlay').classList.remove('open');
+  document.body.style.overflow = '';
+  goEdit(detailUUID);
+}
+
+function dmGoLeitura() {
+  document.getElementById('detail-overlay').classList.remove('open');
+  document.body.style.overflow = '';
+  goLeitura(detailUUID);
+}
+
+// ── Barcode scanner & ISBN lookup ──────────────────────────────────────
+let scannerMode   = 'add';   // 'add' or 'edit'
+let scannerStream = null;
+let scannerTimer  = null;
+let scannerLib    = null;    // ZXing reader instance
+
+async function openScanner(mode) {
+  scannerMode = mode;
+  document.getElementById('scanner-manual').value = '';
+  document.getElementById('scanner-status').textContent = 'A iniciar câmara...';
+  document.getElementById('scanner-overlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  await startCamera();
+}
+
+async function startCamera() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+    });
+    scannerStream = stream;
+    const video = document.getElementById('scanner-video');
+    video.srcObject = stream;
+    await video.play();
+    document.getElementById('scanner-status').textContent = 'Aponte a câmara para o código de barras ISBN...';
+    loadZxingAndScan();
+  } catch(e) {
+    document.getElementById('scanner-status').textContent = 'Câmara não disponível. Use a introdução manual abaixo.';
+  }
+}
+
+function loadZxingAndScan() {
+  if (window.ZXing) { startScanLoop(); return; }
+  const s = document.createElement('script');
+  s.src = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.19.1/umd/index.min.js';
+  s.onload = () => startScanLoop();
+  s.onerror = () => {
+    document.getElementById('scanner-status').textContent = 'Biblioteca de leitura não disponível. Use o campo manual.';
+  };
+  document.head.appendChild(s);
+}
+
+function startScanLoop() {
+  try {
+    const hints = new Map();
+    const formats = [
+      ZXing.BarcodeFormat.EAN_13,
+      ZXing.BarcodeFormat.EAN_8,
+      ZXing.BarcodeFormat.ISBN,
+      ZXing.BarcodeFormat.CODE_128,
+    ].filter(Boolean);
+    if (formats.length) hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, formats);
+    const reader = new ZXing.MultiFormatReader();
+    reader.setHints(hints);
+    scannerLib = reader;
+    const video  = document.getElementById('scanner-video');
+    const canvas = document.getElementById('scanner-canvas');
+    const ctx    = canvas.getContext('2d');
+
+    function tick() {
+      if (!scannerStream) return;
+      if (video.readyState === video.HAVE_ENOUGH_DATA) {
+        canvas.width  = video.videoWidth;
+        canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        try {
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const lum = new ZXing.RGBLuminanceSource(imgData.data, canvas.width, canvas.height);
+          const bmp = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(lum));
+          const result = reader.decode(bmp);
+          if (result) {
+            onBarcodeFound(result.getText());
+            return;
+          }
+        } catch(_) {}
+      }
+      scannerTimer = requestAnimationFrame(tick);
+    }
+    scannerTimer = requestAnimationFrame(tick);
+  } catch(e) {
+    document.getElementById('scanner-status').textContent = 'Erro ao iniciar leitor. Use o campo manual.';
+  }
+}
+
+function onBarcodeFound(code) {
+  stopCamera();
+  document.getElementById('scanner-status').textContent = `Código detectado: ${code} — a pesquisar...`;
+  lookupISBN(code, scannerMode);
+}
+
+function closeScanner() {
+  stopCamera();
+  document.getElementById('scanner-overlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function stopCamera() {
+  if (scannerTimer) { cancelAnimationFrame(scannerTimer); scannerTimer = null; }
+  if (scannerStream) { scannerStream.getTracks().forEach(t => t.stop()); scannerStream = null; }
+  const video = document.getElementById('scanner-video');
+  if (video) video.srcObject = null;
+}
+
+function lookupManual() {
+  const isbn = document.getElementById('scanner-manual').value.trim().replace(/[-\s]/g,'');
+  if (!isbn) return;
+  document.getElementById('scanner-status').textContent = `A pesquisar ISBN ${isbn}...`;
+  lookupISBN(isbn, scannerMode);
+}
+
+async function lookupISBN(isbn, mode) {
+  const isAdd  = mode === 'add';
+  const msgEl  = document.getElementById(isAdd ? 'isbn-lookup-msg' : 'ef-isbn-lookup-msg');
+  const isbnEl = document.getElementById(isAdd ? 'f-isbn' : 'ef-isbn');
+
+  setLookupMsg(msgEl, 'loading', 'A pesquisar dados do livro...');
+  isbnEl.value = isbn;
+
+  try {
+    // Open Library API
+    const url = `https://openlibrary.org/api/books?bibkeys=ISBN:${isbn}&format=json&jscmd=data`;
+    const res  = await fetch(url);
+    const data = await res.json();
+    const key  = `ISBN:${isbn}`;
+    const book = data[key];
+
+    if (!book) {
+      // fallback: Google Books API
+      const gr  = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}`);
+      const gd  = await gr.json();
+      if (gd.totalItems > 0) {
+        const info = gd.items[0].volumeInfo;
+        fillFromLookup(mode, isbn, {
+          titulo:  info.title || '',
+          autor:   (info.authors || []).join(', '),
+          editora: (info.publisher || ''),
+        });
+        setLookupMsg(msgEl, 'ok', `✓ Dados encontrados via Google Books.`);
+      } else {
+        setLookupMsg(msgEl, 'error', 'Livro não encontrado. Preencha os campos manualmente.');
+      }
+      closeScanner();
+      return;
+    }
+
+    fillFromLookup(mode, isbn, {
+      titulo:  book.title || '',
+      autor:   (book.authors || []).map(a => a.name).join(', '),
+      editora: (book.publishers || []).map(p => p.name).join(', '),
+    });
+    setLookupMsg(msgEl, 'ok', `✓ Dados preenchidos automaticamente.`);
+    closeScanner();
+
+  } catch(e) {
+    setLookupMsg(msgEl, 'error', 'Erro de rede. Verifique a ligação e tente novamente.');
+    closeScanner();
+  }
+}
+
+function fillFromLookup(mode, isbn, info) {
+  const isAdd = mode === 'add';
+  const pre   = isAdd ? 'f-' : 'ef-';
+
+  if (info.titulo)  document.getElementById(pre + 'titulo').value = info.titulo;
+  if (info.editora) setOrAddSelectValue(pre + 'editora', info.editora, 'editoras');
+  if (info.autor)   setOrAddSelectValue(pre + 'autor',   info.autor,   'autores');
+}
+
+function setOrAddSelectValue(selectId, value, refKey) {
+  if (!value) return;
+  // Add to refs if not present
+  if (!refs[refKey].includes(value)) {
+    refs[refKey].push(value);
+    refs[refKey].sort((a,b) => a.localeCompare(b));
+    saveRefs();
+    populateSelects();
+    if (document.getElementById('list-' + refKey)) renderRefList(refKey);
+  }
+  document.getElementById(selectId).value = value;
+}
+
+function setLookupMsg(el, type, text) {
+  if (!el) return;
+  el.style.display = 'block';
+  el.style.color = type === 'ok' ? '#2d6a4f' : type === 'error' ? '#b5322a' : '#52796f';
+  el.textContent = text;
+  if (type !== 'loading') setTimeout(() => { el.style.display = 'none'; }, 5000);
+}
+
+// Trigger lookup when ISBN typed manually (with debounce)
+let isbnDebounce = null;
+function isbnTyped(fieldId) {
+  clearTimeout(isbnDebounce);
+  const val = document.getElementById(fieldId).value.replace(/[-\s]/g,'');
+  if (val.length === 10 || val.length === 13) {
+    isbnDebounce = setTimeout(() => {
+      const mode = fieldId.startsWith('ef') ? 'edit' : 'add';
+      lookupISBN(val, mode);
+    }, 600);
+  }
+}
+
+// ── Import CSV ─────────────────────────────────────────────────────────
+function importCSV(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  // reset input so same file can be re-imported if needed
+  event.target.value = '';
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const text = e.target.result
+        .replace(/^\uFEFF/, '')      // strip BOM
+        .replace(/\r\n/g, '\n')
+        .replace(/\r/g, '\n');
+
+      const lines = text.split('\n').filter(l => l.trim());
+      if (lines.length < 2) throw new Error('Ficheiro vazio ou sem dados.');
+
+      // Parse CSV respecting quoted fields with semicolon delimiter
+      function parseRow(line) {
+        const cols = [];
+        let cur = '', inQ = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            if (inQ && line[i+1] === '"') { cur += '"'; i++; }
+            else inQ = !inQ;
+          } else if (ch === ';' && !inQ) {
+            cols.push(cur); cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+        cols.push(cur);
+        return cols;
+      }
+
+      const headers = parseRow(lines[0]).map(h => h.trim().toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g,'')  // remove accents for matching
+      );
+
+      // Map header names to field keys
+      const colMap = {
+        'uuid':            'uuid',
+        'registo id':      'registo_id',
+        'ativo':           'ativo',
+        'titulo':          'titulo',
+        'autor':           'autor',
+        'genero':          'genero',
+        'editora':         'editora',
+        'isbn':            'isbn',
+        'localizacao':     'localizacao',
+        'data de compra':  'compra',
+        'estado':          'status',
+        'notas':           'notas',
+        'data inicio leitura': 'data_inicio',
+        'data fim leitura':    'data_fim',
+        'avaliacao':       'avaliacao',
+        'observacoes':     'comentario',
+        'criado em':       'criado',
+        'atualizado em':   'atualizado',
+      };
+
+      const fieldIdx = {};
+      headers.forEach((h, i) => {
+        if (colMap[h]) fieldIdx[colMap[h]] = i;
+      });
+
+      if (fieldIdx.uuid === undefined || fieldIdx.titulo === undefined) {
+        throw new Error('Formato inválido: o ficheiro não parece ser um CSV exportado desta aplicação (colunas UUID e Título são obrigatórias).');
+      }
+
+      let added = 0, updated = 0, skipped = 0;
+
+      for (let i = 1; i < lines.length; i++) {
+        if (!lines[i].trim()) continue;
+        const cols = parseRow(lines[i]);
+        const get  = key => fieldIdx[key] !== undefined ? (cols[fieldIdx[key]] || '').trim() : '';
+
+        const uuid       = get('uuid');
+        const registoId  = get('registo_id') || uuidv4();
+        const ativo      = parseInt(get('ativo') || '1');
+        const titulo     = get('titulo');
+        if (!uuid || !titulo) { skipped++; continue; }
+
+        // check if this exact registo_id already exists → skip duplicate
+        if (books.find(b => b.registo_id === registoId)) { skipped++; continue; }
+
+        const aval = get('avaliacao').replace(/★/g,'').trim();
+        const leitura = (get('data_inicio') || get('data_fim') || get('comentario')) ? [{
+          inicio:     csvDateToISO(get('data_inicio')),
+          fim:        csvDateToISO(get('data_fim')),
+          avaliacao:  aval ? String(aval.length || '') : '',
+          comentario: get('comentario'),
+          registado:  new Date().toISOString()
+        }] : [];
+
+        const rec = {
+          uuid,
+          registo_id:  registoId,
+          ativo,
+          titulo,
+          autor:       get('autor'),
+          genero:      get('genero'),
+          editora:     get('editora'),
+          isbn:        get('isbn'),
+          localizacao: get('localizacao'),
+          compra:      csvDateToISO(get('compra')),
+          status:      get('status') || defaultStatus(),
+          notas:       get('notas'),
+          capa:        null,
+          data_inicio: csvDateToISO(get('data_inicio')),
+          data_fim:    csvDateToISO(get('data_fim')),
+          leituras:    leitura,
+          criado:      get('criado') ? get('criado') + 'T00:00:00.000Z' : new Date().toISOString(),
+          atualizado:  get('atualizado') ? get('atualizado') + 'T00:00:00.000Z' : new Date().toISOString(),
+        };
+
+        // check if uuid already has records (update scenario)
+        const existing = books.find(b => b.uuid === uuid && b.ativo === 1);
+        if (existing) updated++; else added++;
+
+        books.push(rec);
+
+        // auto-add refs
+        ['autor','genero','editora','localizacao'].forEach(f => {
+          const rKey = { autor:'autores', genero:'generos', editora:'editoras', localizacao:'localizacoes' }[f];
+          if (rec[f] && !refs[rKey].includes(rec[f])) {
+            refs[rKey].push(rec[f]);
+            refs[rKey].sort((a,b) => a.localeCompare(b));
+          }
+        });
+        if (rec.status && !refs.estados.includes(rec.status)) {
+          refs.estados.push(rec.status);
+        }
+      }
+
+      saveBooks();
+      saveRefs();
+      populateSelects();
+      updateFilters();
+      renderBooks();
+      renderStats();
+
+      // show result
+      const body = document.getElementById('import-result-body');
+      body.innerHTML = `
+        <div style="margin-bottom:1rem;">
+          ${added   ? `<div style="color:#2d6a4f;">✓ <strong>${added}</strong> registo${added!==1?'s':''} novo${added!==1?'s':''} importado${added!==1?'s':''}</div>` : ''}
+          ${updated ? `<div style="color:#40916c;">↑ <strong>${updated}</strong> registo${updated!==1?'s':''} de livros já existentes adicionado${updated!==1?'s':''} ao histórico</div>` : ''}
+          ${skipped ? `<div style="color:#52796f;">— <strong>${skipped}</strong> registo${skipped!==1?'s':''} ignorado${skipped!==1?'s':''} (duplicado${skipped!==1?'s':''} ou inválido${skipped!==1?'s':''})</div>` : ''}
+        </div>
+        <p style="font-size:12px; color:#52796f;">Nota: as fotos de capa não são incluídas no CSV e têm de ser recarregadas manualmente.</p>
+      `;
+      document.getElementById('import-modal').classList.add('open');
+
+    } catch(err) {
+      const body = document.getElementById('import-result-body');
+      body.innerHTML = `<div style="color:#b5322a;">✗ Erro ao importar: ${err.message}</div>`;
+      document.getElementById('import-modal').classList.add('open');
+    }
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+// Convert dd/mm/yyyy → yyyy-mm-dd  (or return '' if blank/already ISO)
+function csvDateToISO(val) {
+  if (!val) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(val)) return val;   // already ISO
+  const m = val.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+  return '';
+}
+
+// ── iOS Safari touch fix ───────────────────────────────────────────────
+// Prevents the 300ms tap delay and fixes onclick not firing on iOS Safari
+// by listening to touchend and calling the button's onclick directly.
+(function() {
+  function iosTouchFix(selector) {
+    document.querySelectorAll(selector).forEach(el => {
+      el.addEventListener('touchend', function(e) {
+        e.preventDefault();
+        this.click();
+      }, { passive: false });
+    });
+  }
+  // Run once DOM is ready (script is at end of body so DOM is ready)
+  iosTouchFix('.tab');
+  iosTouchFix('.subtab');
+  iosTouchFix('.btn-primary');
+  iosTouchFix('.btn-sm');
+  iosTouchFix('.btn-export');
+  iosTouchFix('.btn-scan');
+  iosTouchFix('.edit-book-row');
+  iosTouchFix('.book-cover-thumb.clickable');
+})();
+
+// Reapply after dynamic renders (book cards, edit list rows are generated later)
+function applyIosTouchFix() {
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+  if (!isIOS) return;
+  document.querySelectorAll('.edit-book-row, .book-cover-thumb.clickable, .btn-sm, .btn-primary').forEach(el => {
+    if (el._iosTouchFixed) return;
+    el._iosTouchFixed = true;
+    el.addEventListener('touchend', function(e) {
+      e.preventDefault();
+      this.click();
+    }, { passive: false });
+  });
+}
+
+// ── Init ───────────────────────────────────────────────────────────────
+updateFilters();
+renderStats();
+renderBooks();
+</script>
+</body>
+</html>
